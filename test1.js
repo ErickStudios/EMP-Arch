@@ -6,8 +6,21 @@ let rom = g3asm.parseAsm(`
     local 0xf0000
 reset:
     li %sp $0xf00
+    addi %a %z $5
+    addi %x %z $4
+    swn %lnk %sp+%z $0 $4
+    li %lnk $mulrut
+    jf %lnk %z $0 # jump
+    lwp %lnk %sp+%z $1 $4
     swn %a %sp+%z $0 $4
-    lwp %a %sp+%z $1 $4
+
+.hang:
+    li %lnk $.hang
+    jf %lnk %z $0
+
+mulrut:
+    mul %a %a %x
+    jf %lnk %z $0 # returns with value that lnk dirt in face
 
 tax:
     rsv (0xfff0-$)
@@ -87,6 +100,7 @@ cpu.jf = (a) => {
 }
 cpu.rex = ReadBus;
 cpu.wex = WriteBus;
+cpu.retval = () => pc + 3;
 
 cpu.rst()
 
@@ -96,7 +110,7 @@ let v = setInterval(function () {
     ); 
     cpu.exi(ins);
 
-    console.log(`#${pc.toString(16).padStart(8, '0')} ${ins.toString(16).padStart(6, '0')}`)
+    console.log(`#${pc.toString(16).padStart(8, '0')} ${ins.toString(16).padStart(6, '0')} ${g3asm.LineDisasm(ins)}`)
 
     pc = pc + 3;
 }, 50)

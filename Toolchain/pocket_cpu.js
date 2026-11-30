@@ -643,7 +643,9 @@ export class cpuGen3 {
 
                         // Jump Directlly
                         if (this.flags[flagIndex]) {
-                            this.jf(this.peek(this.rd));
+                            let vr = this.peek(this.rd);
+                            this.lnk = this.retval();
+                            this.jf(vr);
                         }
                         break;
                     default:

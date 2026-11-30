@@ -655,8 +655,7 @@ export function LineDisasm(bytes, context=null) {
         
         if (typeof bytes === 'number') 
             Number.parseInt([bytes[0], bytes[1], bytes[2]].map(v => Number(v).toString(16).padStart(2, '0')).join(""), 16);
-        console.log(ins.toString(16))
-        let regs = ['z', 'a', 'x', 'y', 'w', 'n', 'lnk', '?'];
+        let regs = ['z', 'a', 'x', 'y', 'w', 'n', 'lnk', 'sp'];
 
         info.rgs  = (ins & 0x00FF80) >> 7;
         info.igr  = (ins & 0xF00000) >> 20; // ins[23:20]
@@ -673,8 +672,8 @@ export function LineDisasm(bytes, context=null) {
         asm_info.ra = `%${regs[info.ra]}`;
         asm_info.rb = `%${regs[info.rb]}`;
         asm_info.grfnr = `%${regs[info.grfn]}`;
-        asm_info.i16 = `#${info.i16.toString()}`;
-        asm_info.i8 = `#${info.i8.toString()}`;
+        asm_info.i16 = `$${info.i16.toString()}`;
+        asm_info.i8 = `$${info.i8.toString()}`;
 
         /**
             # r (3 bits opr): z = 0b000, a = 0b001, x = 0b010, y = 0b011, w = 0b100, n = 0b101, lnk = 0b110
@@ -704,7 +703,7 @@ export function LineDisasm(bytes, context=null) {
         switch (info.igr) {
             // Aritmethic
             case 0b0010:
-                let oprs = ['add', 'sub', 'mul', 'div'];
+                let oprs = ['add', 'sub', 'mul', 'div', 'and', 'orb', 'xor'];
                 let i_ind = info.lowm ? ['i', asm_info.i8] : ['', asm_info.rb];
                 if (info.grfn < oprs.length) {
                     return `${oprs[info.grfn]}${i_ind[0]} ${asm_info.rd} ${asm_info.ra} ${i_ind[1]}`;
@@ -720,7 +719,17 @@ export function LineDisasm(bytes, context=null) {
             case 0b0000:
                 let adr_repr = `${asm_info.ra}+${asm_info.rb}`;
                 let thx = (['b', 'h', 'w', undefined])[info.grfn & 0b11];
-                let thi = `${info.grfn & 0x100 ? 's' : 'l'}${thx}`;
+                let thi = `${info.grfn & 0b100 ? 'l' : 's'}${thx}`;
+
+                if (info.lowm) {
+                    let bhx = info.i8 & 0xF;
+                    let entri = bhx & 0x7;
+                    let sign = (bhx & 0x8) >> 3;
+                    let cat = (info.i8 & 0x10) >> 4;
+
+                    return `${thi}${sign ? 'n' : 'p'} ${asm_info.rd} ${adr_repr} $${cat} $${entri}`;
+
+                }
 
                 return `${thi} ${asm_info.rd} ${adr_repr}`;
             // More

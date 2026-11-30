@@ -605,7 +605,9 @@ var cpuGen3 = class {
             ];
             let flagIndex = this.i16 >> 6 & 15;
             if (this.flags[flagIndex]) {
-              this.jf(this.peek(this.rd));
+              let vr = this.peek(this.rd);
+              this.lnk = this.retval();
+              this.jf(vr);
             }
             break;
           default:
@@ -2220,8 +2222,7 @@ function LineDisasm3(bytes, context = null) {
     let ins = bytes;
     if (typeof bytes === "number")
       Number.parseInt([bytes[0], bytes[1], bytes[2]].map((v) => Number(v).toString(16).padStart(2, "0")).join(""), 16);
-    console.log(ins.toString(16));
-    let regs = ["z", "a", "x", "y", "w", "n", "lnk", "?"];
+    let regs = ["z", "a", "x", "y", "w", "n", "lnk", "sp"];
     info.rgs = (ins & 65408) >> 7;
     info.igr = (ins & 15728640) >> 20;
     info.grfn = (ins & 917504) >> 17;
@@ -2236,12 +2237,12 @@ function LineDisasm3(bytes, context = null) {
     asm_info.ra = `%${regs[info.ra]}`;
     asm_info.rb = `%${regs[info.rb]}`;
     asm_info.grfnr = `%${regs[info.grfn]}`;
-    asm_info.i16 = `#${info.i16.toString()}`;
-    asm_info.i8 = `#${info.i8.toString()}`;
+    asm_info.i16 = `$${info.i16.toString()}`;
+    asm_info.i8 = `$${info.i8.toString()}`;
     switch (info.igr) {
       // Aritmethic
       case 2:
-        let oprs = ["add", "sub", "mul", "div"];
+        let oprs = ["add", "sub", "mul", "div", "and", "orb", "xor"];
         let i_ind = info.lowm ? ["i", asm_info.i8] : ["", asm_info.rb];
         if (info.grfn < oprs.length) {
           return `${oprs[info.grfn]}${i_ind[0]} ${asm_info.rd} ${asm_info.ra} ${i_ind[1]}`;
@@ -2257,7 +2258,14 @@ function LineDisasm3(bytes, context = null) {
       case 0:
         let adr_repr = `${asm_info.ra}+${asm_info.rb}`;
         let thx = ["b", "h", "w", void 0][info.grfn & 3];
-        let thi = `${info.grfn & 256 ? "s" : "l"}${thx}`;
+        let thi = `${info.grfn & 4 ? "l" : "s"}${thx}`;
+        if (info.lowm) {
+          let bhx = info.i8 & 15;
+          let entri = bhx & 7;
+          let sign = (bhx & 8) >> 3;
+          let cat = (info.i8 & 16) >> 4;
+          return `${thi}${sign ? "n" : "p"} ${asm_info.rd} ${adr_repr} $${cat} $${entri}`;
+        }
         return `${thi} ${asm_info.rd} ${adr_repr}`;
       // More
       case 4:
