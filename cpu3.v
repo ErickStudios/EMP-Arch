@@ -44,6 +44,7 @@ module cpu#(
     // memory signals
     output reg         wex, // write enable
     output reg         rex, // read enable
+    output reg         gip, // get instruction pointer
     output reg  [31:0] adr, // address
     output reg  [31:0] ad2, // ret address
     output reg  [31:0] wvx, // writed value
@@ -141,6 +142,7 @@ always @(clr) begin
         lnk = 32'h0;
         sp = 32'h0;
         jf = 0;
+        gip = 0;
     end
 end
 
@@ -149,6 +151,10 @@ always @(posedge exi) begin
     if (exi) begin
         if (wex) begin 
             wex = 1'b0;
+        end
+        if (gip) begin
+            poke(rmi, ad2);
+            gip = 0;
         end
         if (jf) begin
             jf = 0;
@@ -242,6 +248,11 @@ always @(posedge exi) begin
                         adr = peek(rd);
                         jf = 1;
                     end
+                end
+                // Gip = Get Instruction Pointer
+                3'b001: begin
+                    rmi = rd;
+                    gip = 1;
                 end
                 endcase
             end

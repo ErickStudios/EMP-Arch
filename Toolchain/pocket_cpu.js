@@ -630,6 +630,7 @@ export class cpuGen3 {
             // More
             case 0b0100:
                 switch (this.grfn) {
+                    // Jump Flag
                     case 0b000:
                         this.tmp = this.peek(this.ra);
                         this.flags = [
@@ -648,6 +649,9 @@ export class cpuGen3 {
                             this.jf(vr);
                         }
                         break;
+                    // GIP Get Instruction Pointer
+                    case 0b001:
+                        this.poke(this.rd, this.getip());
                     default:
                         break;
                 }

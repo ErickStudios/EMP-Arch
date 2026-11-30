@@ -595,6 +595,7 @@ var cpuGen3 = class {
       // More
       case 4:
         switch (this.grfn) {
+          // Jump Flag
           case 0:
             this.tmp = this.peek(this.ra);
             this.flags = [
@@ -610,6 +611,9 @@ var cpuGen3 = class {
               this.jf(vr);
             }
             break;
+          // GIP Get Instruction Pointer
+          case 1:
+            this.poke(this.rd, this.getip());
           default:
             break;
         }
@@ -1802,6 +1806,11 @@ function LineAsm3(line, context) {
         { type: "imm", bits: 4 },
         { type: "const", value: 0, bits: 24 - 18 }
       ],
+      GIP: [
+        { type: "const", value: 66, bits: 8 },
+        { type: "reg", bits: 3 },
+        { type: "const", value: 0, bits: 24 - 11 }
+      ],
       MH: [
         { type: "const", value: 1, bits: 4 },
         { type: "reg", bits: 3 },
@@ -2104,6 +2113,13 @@ function LineAsm3(line, context) {
     if (context.equals.has(peek().value)) {
       return context.equals.get(consume().value);
     }
+    if (peek().value == "%") {
+      consume();
+      if (peek().value == "ip") {
+        consume();
+        return context.currentIp;
+      }
+    }
     if (peek().value == "$") {
       consume();
       info.label = true;
@@ -2271,7 +2287,9 @@ function LineDisasm3(bytes, context = null) {
       case 4:
         switch (info.grfn) {
           case 0:
-            return `jf ${asm_info.rd} ${asm_info.ra} #${info.flix.toString()}`;
+            return `jf ${asm_info.rd} ${asm_info.ra} $${info.flix.toString()}`;
+          case 1:
+            return `gip ${asm_info.rd}`;
           default:
             break;
         }

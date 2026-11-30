@@ -196,6 +196,11 @@ export function LineAsm(line, context) {
                 {type: 'imm', bits: 4},
                 {type: 'const', value: 0, bits: (24-18)}
             ],
+            GIP: [
+                {type: 'const', value: 0b01000010, bits: 8},
+                {type: 'reg', bits: 3},
+                {type: 'const', value: 0, bits: (24-11)}
+            ],
             MH: [
                 {type: 'const', value: 0b0001, bits: 4},
                 {type: 'reg', bits: 3},
@@ -523,6 +528,13 @@ export function LineAsm(line, context) {
         if (context.equals.has(peek().value)) {
             return context.equals.get(consume().value);
         }
+        if (peek().value == "%") {
+            consume();
+            if (peek().value == 'ip') {
+                consume();
+                return context.org;
+            }
+        }
         if (peek().value == '$') {
             consume();
             info.label = true;
@@ -736,7 +748,9 @@ export function LineDisasm(bytes, context=null) {
             case 0b0100:
                 switch (info.grfn) {
                     case 0b000:
-                        return `jf ${asm_info.rd} ${asm_info.ra} #${info.flix.toString()}`
+                        return `jf ${asm_info.rd} ${asm_info.ra} $${info.flix.toString()}`
+                    case 0b001:
+                        return `gip ${asm_info.rd}`;
                     default:
                         break;
                 }
