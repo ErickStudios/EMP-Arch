@@ -199,7 +199,9 @@ export function LineAsm(line, context) {
             GIP: [
                 {type: 'const', value: 0b01000010, bits: 8},
                 {type: 'reg', bits: 3},
-                {type: 'const', value: 0, bits: (24-11)}
+                {type: 'imm', bits: 1},
+                {type: 'const', value: 0, bits: (16-12)},
+                {type: 'imm', bits: 8},
             ],
             MH: [
                 {type: 'const', value: 0b0001, bits: 4},
@@ -472,13 +474,14 @@ export function LineAsm(line, context) {
         case 'word': return 4;
         }
     }
-    function parseSyntx(info={}) {
+    var parseSyntx = (info=null) => {
+        if (info == null) info = {}
         info.label = false;
         if (peek().value == '(') {
             consume();
             let infa = {};
             let result = parseSyntx(infa);
-            if (infa.label) result += context.org;
+            if (infa.label == true) result += context.org;
             let steps = [result];
             while (peek() && peek().value != ')') {
                 if (peek().value !== ')') {
@@ -532,7 +535,7 @@ export function LineAsm(line, context) {
             consume();
             if (peek().value == 'ip') {
                 consume();
-                return context.org;
+                return context.org + context.currentIp;
             }
         }
         if (peek().value == '$') {
@@ -566,6 +569,35 @@ export function LineAsm(line, context) {
             consume()
             let pr = parseStructured(opr);
             result.push(...pr);
+        }
+        else if (peek().value.toUpperCase() == 'ADR') {
+            consume();
+
+            expect("%", "expected register");
+            let nam = consume().value;
+
+            expect("$", "expected number");
+
+            let inf = {};
+            let target = parseSyntx(inf);
+
+            if (inf.label == true) {
+                target += context.org;
+            }
+
+            let current = context.org + context.currentIp;
+            let offset = target - current;
+            var patch = false;
+            if (offset < 0) {
+                patch = true;
+            }
+
+            let nuv = Number(BigInt(offset) & 0xFFFFFFFFn);
+
+            result.push(...LineAsm(
+                `li %${nam} $${nuv} gip %${nam} $1 $6`,
+                context
+            ));
         }
         else if (peek().value.toUpperCase() == 'LI') {
             consume();
@@ -636,7 +668,8 @@ export function LineAsm(line, context) {
             consume();
             let ident = consume().value;
             expect(":");
-            context.symbs.set(context.currentLabel + '.' + ident, context.currentIp);
+            if (!('ita' in context))
+                context.symbs.set(context.currentLabel + '.' + ident, context.currentIp);
         }
         else if (peek().type == 'identifier') {
             let ident = consume().value;
@@ -645,12 +678,14 @@ export function LineAsm(line, context) {
                 context.equals.set(ident, parseSyntx())
             }
             else if (parseSize(peek().value.toLowerCase()) !== undefined) {
-                context.symbs.set(ident, context.currentIp)
+                if (!('ita' in context))
+                    context.symbs.set(ident, context.currentIp)
             }
             else {
                 expect(":");
                 context.currentLabel = ident
-                context.symbs.set(ident, context.currentIp)
+                if (!('ita' in context))
+                    context.symbs.set(ident, context.currentIp)
             }
         }
         else {
@@ -750,7 +785,7 @@ export function LineDisasm(bytes, context=null) {
                     case 0b000:
                         return `jf ${asm_info.rd} ${asm_info.ra} $${info.flix.toString()}`
                     case 0b001:
-                        return `gip ${asm_info.rd}`;
+                        return `gip ${asm_info.rd} $${(info.ra >> 2) & 1} ${asm_info.i8}`;
                     default:
                         break;
                 }
@@ -768,6 +803,7 @@ export function parseAsm(code) {
         ctx.currentIp += instr.length;
     });
     ctx.currentIp = 0;
+    ctx.ita = true;
     lines.forEach(line => {
         let instr = LineAsm(line, ctx);
         ctx.result.push(...instr);

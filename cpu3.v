@@ -63,8 +63,10 @@ reg [31:0]  a,
 wire [31:0] z;
 
 reg [2:0]   rmi;
+reg [2:0]   rsi;
 wire [15:0] i16;
 wire [7:0]  i8;
+reg  [7:0]  ti8;
 wire [3:0]  igr;
 wire [2:0]  grfn;
 wire        lowm;
@@ -153,7 +155,7 @@ always @(posedge exi) begin
             wex = 1'b0;
         end
         if (gip) begin
-            poke(rmi, ad2);
+            poke(rmi, (rsi[2] ? peek(rmi) : 0) + ad2 - ti8);
             gip = 0;
         end
         if (jf) begin
@@ -250,10 +252,12 @@ always @(posedge exi) begin
                     end
                 end
                 // Gip = Get Instruction Pointer
-                3'b001: begin
+                3'b001: begin if (MODEL_TYPE >= 3030) begin
                     rmi = rd;
                     gip = 1;
-                end
+                    rsi = ra;
+                    ti8 = i8;
+                end end
                 endcase
             end
             default: ;

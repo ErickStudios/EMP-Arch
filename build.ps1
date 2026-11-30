@@ -1,4 +1,5 @@
 
-npx esbuild "$PSScriptRoot/Toolchain/emukit.js" --bundle --platform=node --format=esm "--outfile=Toolchain/libemp.js"
+npx esbuild "./Toolchain/emukit.js" --bundle --platform=node --format=esm "--outfile=$PSScriptRoot/Toolchain/libemp.js"
+npx esbuild "./Toolchain/sbin.js" --bundle --platform=node --format=esm "--outfile=$PSScriptRoot/Toolchain/emps.js"
 
-powershell "$PSScriptRoot/Machines/build.ps1"
+powershell "./Machines/build.ps1"

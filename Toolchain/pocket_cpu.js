@@ -650,8 +650,9 @@ export class cpuGen3 {
                         }
                         break;
                     // GIP Get Instruction Pointer
-                    case 0b001:
-                        this.poke(this.rd, this.getip());
+                    case 0b001: if (this.model >= 3030) {
+                        this.poke(this.rd, (((this.ra >> 2) & 1) ? this.peek(this.rd) : 0) + this.getip() - this.i8);
+                    }
                     default:
                         break;
                 }

@@ -613,7 +613,9 @@ var cpuGen3 = class {
             break;
           // GIP Get Instruction Pointer
           case 1:
-            this.poke(this.rd, this.getip());
+            if (this.model >= 3030) {
+              this.poke(this.rd, (this.ra >> 2 & 1 ? this.peek(this.rd) : 0) + this.getip() - this.i8);
+            }
           default:
             break;
         }
@@ -1809,7 +1811,9 @@ function LineAsm3(line, context) {
       GIP: [
         { type: "const", value: 66, bits: 8 },
         { type: "reg", bits: 3 },
-        { type: "const", value: 0, bits: 24 - 11 }
+        { type: "imm", bits: 1 },
+        { type: "const", value: 0, bits: 16 - 12 },
+        { type: "imm", bits: 8 }
       ],
       MH: [
         { type: "const", value: 1, bits: 4 },
@@ -2061,13 +2065,14 @@ function LineAsm3(line, context) {
         return 4;
     }
   }
-  function parseSyntx(info = {}) {
+  var parseSyntx = (info = null) => {
+    if (info == null) info = {};
     info.label = false;
     if (peek().value == "(") {
       consume();
       let infa = {};
       let result2 = parseSyntx(infa);
-      if (infa.label) result2 += context.org;
+      if (infa.label == true) result2 += context.org;
       let steps = [result2];
       while (peek() && peek().value != ")") {
         if (peek().value !== ")") {
@@ -2117,7 +2122,7 @@ function LineAsm3(line, context) {
       consume();
       if (peek().value == "ip") {
         consume();
-        return context.currentIp;
+        return context.org + context.currentIp;
       }
     }
     if (peek().value == "$") {
@@ -2143,7 +2148,7 @@ function LineAsm3(line, context) {
       return 0;
     }
     return consume().value;
-  }
+  };
   let result = [];
   while (i < toks.length) {
     if (getOpcodeOf(peek().value) !== null) {
@@ -2151,6 +2156,27 @@ function LineAsm3(line, context) {
       consume();
       let pr = parseStructured(opr);
       result.push(...pr);
+    } else if (peek().value.toUpperCase() == "ADR") {
+      consume();
+      expect("%", "expected register");
+      let nam = consume().value;
+      expect("$", "expected number");
+      let inf = {};
+      let target = parseSyntx(inf);
+      if (inf.label == true) {
+        target += context.org;
+      }
+      let current = context.org + context.currentIp;
+      let offset = target - current;
+      var patch = false;
+      if (offset < 0) {
+        patch = true;
+      }
+      let nuv = Number(BigInt(offset) & 0xFFFFFFFFn);
+      result.push(...LineAsm3(
+        `li %${nam} $${nuv} gip %${nam} $1 $6`,
+        context
+      ));
     } else if (peek().value.toUpperCase() == "LI") {
       consume();
       expect("%", "expected register");
@@ -2212,18 +2238,21 @@ function LineAsm3(line, context) {
       consume();
       let ident = consume().value;
       expect(":");
-      context.symbs.set(context.currentLabel + "." + ident, context.currentIp);
+      if (!("ita" in context))
+        context.symbs.set(context.currentLabel + "." + ident, context.currentIp);
     } else if (peek().type == "identifier") {
       let ident = consume().value;
       if (peek().value.toUpperCase() == "EQU") {
         consume();
         context.equals.set(ident, parseSyntx());
       } else if (parseSize(peek().value.toLowerCase()) !== void 0) {
-        context.symbs.set(ident, context.currentIp);
+        if (!("ita" in context))
+          context.symbs.set(ident, context.currentIp);
       } else {
         expect(":");
         context.currentLabel = ident;
-        context.symbs.set(ident, context.currentIp);
+        if (!("ita" in context))
+          context.symbs.set(ident, context.currentIp);
       }
     } else {
       consume();
@@ -2289,7 +2318,7 @@ function LineDisasm3(bytes, context = null) {
           case 0:
             return `jf ${asm_info.rd} ${asm_info.ra} $${info.flix.toString()}`;
           case 1:
-            return `gip ${asm_info.rd}`;
+            return `gip ${asm_info.rd} $${info.ra >> 2 & 1} ${asm_info.i8}`;
           default:
             break;
         }
@@ -2308,6 +2337,7 @@ function parseAsm3(code) {
     ctx.currentIp += instr.length;
   });
   ctx.currentIp = 0;
+  ctx.ita = true;
   lines.forEach((line) => {
     let instr = LineAsm3(line, ctx);
     ctx.result.push(...instr);

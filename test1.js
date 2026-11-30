@@ -2,35 +2,38 @@
 import { g3asm, cpuEmus } from "./Toolchain/emukit.js"
 
 let cpu = new cpuEmus.cpuGen3();
-let rom = g3asm.parseAsm(`
-    local   0xf0000 # ROM location
+let roma = g3asm.parseAsm(`
+    #local   0xf0000 # ROM location
 
 reset:
     li      %sp $0xf00 # load our stack
     addi    %a %z $5 # a = 0 + 5 = a = 5
     addi    %x %z $4 # x = 0 + 4 = x = 4
     swn     %lnk %sp+%z $0 $4 # store lnk original value in stack
-    li      %lnk $mulrut # load mulrut addr in lnk
+    adr     %lnk $mulrut # load mulrut addr in lnk
     jf      %lnk %z $0 # jmp to addr in lnk
     lwp     %lnk %sp+%z $1 $4 # recover lnk original from stack
                               # important in functions inside others
                               # or sub routines in routine function 
     swn     %a %sp+%z $0 $4 # store in stack
+    adr     %lnk $tax
+    jf      %lnk %z $0
 
 .hang:
-    li      %lnk $.hang # load hang addr in lnk
+    adr     %lnk $.hang # load hang addr in lnk
     jf      %lnk %z $0 # jmp to addr in lnk
 
 mulrut:
     mul     %a %a %x # a = a * x
     jf      %lnk %z $0 # returns with whatever nature spat into LNK
 
-tax:
     rsv     (0xfff0-$) # reserve to reset vector of this specific machine
-    li      %l $reset # load value of reset routine
-    jf      %l %z $0 # jmp to addr in lnk, the lnk dont care in this case
+tax:
+    adr     %lnk $reset # load value of reset routine
+    jf      %lnk %z $0 # jmp to addr in lnk, the lnk dont care in this case
     rsv     (0x10000-$) # fill to end of ROM
-`).result
+`)
+let rom = roma.result;
 let pc;
 
 // Write Bus 8 bit
@@ -104,6 +107,7 @@ cpu.jf = (a) => {
 cpu.rex = ReadBus;
 cpu.wex = WriteBus;
 cpu.retval = () => pc + 3;
+cpu.getip = () => pc;
 
 cpu.rst()
 
@@ -116,5 +120,5 @@ let v = setInterval(function () {
 
     console.log(`#${opc.toString(16).padStart(8, '0')} ${ins.toString(16).padStart(6, '0')} ${g3asm.LineDisasm(ins)}`)
 
-    pc = pc + 3;
+    pc += 3;
 }, 50)
