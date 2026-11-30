@@ -4,50 +4,50 @@ import { g3asm, cpuEmus } from "./Toolchain/emukit.js"
 let cpu = new cpuEmus.cpuGen3();
 let roma = g3asm.parseAsm(`
 reset:
-    adr     %sp $stack # load our stack
+    adr     %sp $stack          # load our stack
 
-    swn     %lnk %sp+%z $0 $4
-    mxl     %a $5
-    swn     %a %sp+%z $0 $4
-    mxl     %a $6
-    swn     %a %sp+%z $0 $4
-    adr     %lnk $manual_mul
-    jf      %lnk %z $0
-    addi    %sp %sp $8
-    lwp     %lnk %sp+%z $1 $4
-    sw      %a %z+%z
+    swn     %lnk %sp+%z $0 $4   # save lnk
+    mxl     %a $5               # set param
+    swn     %a %sp+%z $0 $4     # push param
+    mxl     %a $6               # set param
+    swn     %a %sp+%z $0 $4     # push param
+    adr     %lnk $manual_mul    # load relative procedure address
+    jf      %lnk %z $0          # jump to routine
+    addi    %sp %sp $8          # clear params
+    lwp     %lnk %sp+%z $1 $4   # recover lnk
+    sw      %a %z+%z            # store for test
 
 .hang:
-    adr     %lnk $.hang # load hang addr in lnk
-    jf      %lnk %z $0 # jmp to addr in lnk
+    adr     %lnk $.hang         # load hang addr in lnk
+    jf      %lnk %z $0          # jmp to addr in lnk
 
     # int manual_mul(int a, int b);
 manual_mul:
-    mxl     %n $4 # stacklast + 4
-    lw      %y %sp+%n
-    mxl     %n $8 # stacklast + 8
-    lw      %x %sp+%n # get param A
-    mxl     %a $0 # reset a
-    swn     %lnk %sp+%z $0 $4 # save lnk
+    mxl     %n $4               # stacklast + 4
+    lw      %y %sp+%n           # load b
+    mxl     %n $8               # stacklast + 8
+    lw      %x %sp+%n           # get param A
+    mxl     %a $0               # reset a
+    swn     %lnk %sp+%z $0 $4   # save lnk
 .loop:
-    adr     %lnk $.end
-    jf      %lnk %y $1 # if zero
-    subi    %y %y $1 # decrement iterations
-    add     %a %a %x # increment acumulator
-    adr     %lnk $.loop # load loop
-    jf      %lnk %z $0 # repeat
+    adr     %lnk $.end          # load adr of end
+    jf      %lnk %y $1          # if zero
+    subi    %y %y $1            # decrement iterations
+    add     %a %a %x            # increment acumulator
+    adr     %lnk $.loop         # load loop
+    jf      %lnk %z $0          # repeat
 .end:
-    lwp     %lnk %sp+%z $1 $4 # recover lnk
-    jf      %lnk %z $0 # return
+    lwp     %lnk %sp+%z $1 $4   # recover lnk
+    jf      %lnk %z $0          # return
 
     rsv     (4*10)
 stack:
 
-    rsv     (0xfff0-$) # reserve to reset vector of this specific machine
+    rsv     (0xfff0-$)          # reserve to reset vector of this specific machine
 tax:
-    adr     %lnk $reset # load value of reset routine
-    jf      %lnk %z $0 # jmp to addr in lnk, the lnk dont care in this case
-    rsv     (0x10000-$) # fill to end of ROM
+    adr     %lnk $reset         # load value of reset routine
+    jf      %lnk %z $0          # jmp to addr in lnk, the lnk dont care in this case
+    rsv     (0x10000-$)         # fill to end of ROM
 `)
 let rom = roma.result;
 let pc;
