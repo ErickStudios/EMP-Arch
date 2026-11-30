@@ -35,9 +35,9 @@
                 tokenizer: {
                     root: [
                         // Primero los números/direcciones con sufijo o prefijo de símbolo para que no los tome como texto
-                        [/[a-fA-F0-9_.]+h/i, 'number'],
-                        [/0x[a-fA-F0-9.]+/, 'number'],
-                        [/\d+/, 'number'],
+                        [/\b[a-fA-F0-9_]+h\b/i, 'number'],
+                        [/\b0x[a-fA-F0-9.]+\b/, 'number'],
+                        [/\b\d+\b/, 'number'],
 
                         [/\b\w+\b\:/i, 'variable'],
                         [/\b(\$|#|\%)\b/, 'types'],

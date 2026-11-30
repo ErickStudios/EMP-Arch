@@ -3,30 +3,33 @@ import { g3asm, cpuEmus } from "./Toolchain/emukit.js"
 
 let cpu = new cpuEmus.cpuGen3();
 let rom = g3asm.parseAsm(`
-    local 0xf0000
+    local   0xf0000 # ROM location
+
 reset:
-    li %sp $0xf00
-    addi %a %z $5
-    addi %x %z $4
-    swn %lnk %sp+%z $0 $4
-    li %lnk $mulrut
-    jf %lnk %z $0 # jump
-    lwp %lnk %sp+%z $1 $4
-    swn %a %sp+%z $0 $4
+    li      %sp $0xf00 # load our stack
+    addi    %a %z $5 # a = 0 + 5 = a = 5
+    addi    %x %z $4 # x = 0 + 4 = x = 4
+    swn     %lnk %sp+%z $0 $4 # store lnk original value in stack
+    li      %lnk $mulrut # load mulrut addr in lnk
+    jf      %lnk %z $0 # jmp to addr in lnk
+    lwp     %lnk %sp+%z $1 $4 # recover lnk original from stack
+                              # important in functions inside others
+                              # or sub routines in routine function 
+    swn     %a %sp+%z $0 $4 # store in stack
 
 .hang:
-    li %lnk $.hang
-    jf %lnk %z $0
+    li      %lnk $.hang # load hang addr in lnk
+    jf      %lnk %z $0 # jmp to addr in lnk
 
 mulrut:
-    mul %a %a %x
-    jf %lnk %z $0 # returns with value that lnk dirt in face
+    mul     %a %a %x # a = a * x
+    jf      %lnk %z $0 # returns with whatever nature spat into LNK
 
 tax:
-    rsv (0xfff0-$)
-    li %l $reset
-    jf %l %z $0 # always equ
-    rsv (0x10000-$)
+    rsv     (0xfff0-$) # reserve to reset vector of this specific machine
+    li      %l $reset # load value of reset routine
+    jf      %l %z $0 # jmp to addr in lnk, the lnk dont care in this case
+    rsv     (0x10000-$) # fill to end of ROM
 `).result
 let pc;
 
@@ -105,12 +108,13 @@ cpu.retval = () => pc + 3;
 cpu.rst()
 
 let v = setInterval(function () {
+    let opc = pc;
     let ins = FetchInstruction(
         pc
     ); 
     cpu.exi(ins);
 
-    console.log(`#${pc.toString(16).padStart(8, '0')} ${ins.toString(16).padStart(6, '0')} ${g3asm.LineDisasm(ins)}`)
+    console.log(`#${opc.toString(16).padStart(8, '0')} ${ins.toString(16).padStart(6, '0')} ${g3asm.LineDisasm(ins)}`)
 
     pc = pc + 3;
 }, 50)
