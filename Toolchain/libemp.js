@@ -466,7 +466,7 @@ var cpuGen2 = class {
   }
 };
 var cpuGen3 = class {
-  constructor(model_type = 300) {
+  constructor(model_type = 3030) {
     this.model = model_type;
     this.clr();
   }
@@ -484,8 +484,9 @@ var cpuGen3 = class {
     this.w = 0;
     this.n = 0;
     this.lnk = 0;
+    this.sp = 0;
     this.z = 0;
-    this.rmap = ["z", "a", "x", "y", "w", "n", "lnk", "z"];
+    this.rmap = ["z", "a", "x", "y", "w", "n", "lnk", this.model >= 3030 ? "sp" : "z"];
   }
   upt() {
     if (this.z != 0)
@@ -573,6 +574,14 @@ var cpuGen3 = class {
         break;
       // Memory Stores
       case 0:
+        var upta = () => {
+          if (this.lowm && this.model >= 3030) {
+            let i4 = this.i8 & 15;
+            if ((i4 & 8) != 0) this.poke(this.ra, this.peek(this.ra) - (i4 & 7));
+            else this.poke(this.ra, this.peek(this.ra) + (i4 & 7));
+          }
+        };
+        if ((this.i16 & 16) != 0) upta();
         let adr = this.peek(this.ra) + this.peek(this.rb) & 4294967295;
         let mft = this.grfn & 3;
         let mask = mft == 0 ? 255 : mft == 1 ? 65535 : 4294967295;
@@ -581,6 +590,7 @@ var cpuGen3 = class {
         } else {
           this.wex(adr, mft, this.peek(this.rd) & mask);
         }
+        if ((this.i16 & 16) == 0) upta();
         break;
       // More
       case 4:
@@ -1744,7 +1754,7 @@ function LineAsm3(line, context) {
     return a;
   }
   function getRegOf(name) {
-    return { Z: 0, A: 1, X: 2, Y: 3, W: 4, N: 5, LNK: 6, L: 6 }[name.toUpperCase()];
+    return { Z: 0, A: 1, X: 2, Y: 3, W: 4, N: 5, LNK: 6, L: 6, SP: 7 }[name.toUpperCase()];
   }
   function getOperatorOf(name) {
     return { ADD: 0, SUB: 1, MUL: 2, DIV: 3, XOR: 4, OR: 5, AND: 6, SHL: 7, SHR: 8 }[name.toUpperCase()];
@@ -1768,6 +1778,19 @@ function LineAsm3(line, context) {
           { type: "imm", bits: 8 }
         ]
       };
+    }
+    function FastMemoryOperation2(ope, lat) {
+      return [
+        { type: "const", value: ope << 1 | 1, bits: 8 },
+        { type: "reg", bits: 3 },
+        { type: "reg", bits: 3 },
+        { type: "str", value: "+" },
+        { type: "reg", bits: 3 },
+        { type: "const", value: 0, bits: 20 - 17 - 1 },
+        { type: "imm", bits: 1 },
+        { type: "const", value: lat & 1, bits: 1 },
+        { type: "imm", bits: 3 }
+      ];
     }
     const instrs = {
       JF: [
@@ -1860,6 +1883,18 @@ function LineAsm3(line, context) {
       ...FastOperationsCreator("AND", 4),
       ...FastOperationsCreator("ORB", 5),
       ...FastOperationsCreator("XOR", 6),
+      LWP: FastMemoryOperation2(6, 0),
+      LWN: FastMemoryOperation2(6, 1),
+      LHP: FastMemoryOperation2(5, 0),
+      LHN: FastMemoryOperation2(5, 1),
+      LBP: FastMemoryOperation2(4, 0),
+      LBN: FastMemoryOperation2(4, 1),
+      SWP: FastMemoryOperation2(2, 0),
+      SWN: FastMemoryOperation2(2, 1),
+      SHP: FastMemoryOperation2(1, 0),
+      SHN: FastMemoryOperation2(1, 1),
+      SBP: FastMemoryOperation2(0, 0),
+      SBN: FastMemoryOperation2(0, 1),
       LW: [
         { type: "const", value: 12, bits: 8 },
         { type: "reg", bits: 3 },

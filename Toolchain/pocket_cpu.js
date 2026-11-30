@@ -478,7 +478,7 @@ export class cpuGen2 {
 }
 
 export class cpuGen3 {
-    constructor(model_type=300) {
+    constructor(model_type=3030) {
         this.model = model_type;
         this.clr();
     }
@@ -498,9 +498,9 @@ export class cpuGen3 {
         this.w = 0;
         this.n = 0;
         this.lnk = 0;
+        this.sp = 0;
         this.z = 0; // locked
-
-        this.rmap = ['z','a','x','y','w','n','lnk', 'z']
+        this.rmap = ['z','a','x','y','w','n','lnk', this.model >= 3030 ? 'sp' : 'z']
     }
     upt() {
         if (this.z != 0) 
@@ -598,6 +598,16 @@ export class cpuGen3 {
                 break;
             // Memory Stores
             case 0b0000:
+                var upta = () => {
+                    if (this.lowm && this.model >= 3030) {
+                        let i4 = this.i8 & 0xF;
+                        if ((i4 & 0b1000) != 0) this.poke(this.ra, this.peek(this.ra) - (i4 & 0x7));
+                        else this.poke(this.ra, this.peek(this.ra) + (i4 & 0x7));
+                    }
+                }
+
+                if ((this.i16 & 0x10) != 0) upta();
+
                 let adr = (this.peek(this.ra) + this.peek(this.rb)) & 0xFFFFFFFF;
                 let mft = this.grfn & 0b11;
                 let mask = (
@@ -614,6 +624,8 @@ export class cpuGen3 {
                 else {
                     this.wex(adr, mft, this.peek(this.rd) & mask);
                 }
+
+                if ((this.i16 & 0x10) == 0) upta();
                 break;
             // More
             case 0b0100:

@@ -45,6 +45,7 @@ module cpu#(
     output reg         wex, // write enable
     output reg         rex, // read enable
     output reg  [31:0] adr, // address
+    output reg  [31:0] ad2, // ret address
     output reg  [31:0] wvx, // writed value
     input       [31:0] rvx, // read value
     output reg  [1:0]  mft  // mem fetch type, b = 0b00, h = 0b01, w = 0b10
@@ -55,7 +56,8 @@ reg [31:0]  a,
             y,
             w,
             n,
-            lnk;
+            lnk,
+            sp;
 
 wire [31:0] z;
 
@@ -94,8 +96,21 @@ task poke(
         3'b100: w = val;
         3'b101: n = val;
         3'b110: lnk = val;
+        3'b111: if (MODEL_TYPE >= 3030) sp = val;
         default: ;
     endcase
+endtask
+
+task updta();
+begin
+    // dop
+    if (lowm && MODEL_TYPE >= 3030) begin
+        if (i8[3]) 
+            poke(ra, peek(ra) - i8[2:0]);
+        else
+            poke(ra, peek(ra) + i8[2:0]);
+    end
+end
 endtask
 
 // Register Peek Function
@@ -110,6 +125,7 @@ function [31:0] peek(
         3'b100: peek = w;
         3'b101: peek = n;
         3'b110: peek = lnk;
+        3'b111: if (MODEL_TYPE >= 3030) peek = sp;
         default: peek = 32'h0;
     endcase
 endfunction
@@ -123,6 +139,8 @@ always @(clr) begin
         w = 32'h0;
         n = 32'h0;
         lnk = 32'h0;
+        sp = 32'h0;
+        jf = 0;
     end
 end
 
@@ -134,6 +152,7 @@ always @(posedge exi) begin
         end
         if (jf) begin
             jf = 0;
+            lnk = ad2;
         end
         if (rex) begin 
             poke(rmi, rvx & (mft == 2'b00 ? 32'hFF :
@@ -184,8 +203,10 @@ always @(posedge exi) begin
 
             // Memory Stores
             4'b0000: begin
+                if (i8[4]) updta();
                 adr = peek(ra) + peek(rb);
                 mft = grfn[1:0];
+
                 // Load
                 if (grfn[2]) begin
                     rex = 1;
@@ -200,6 +221,9 @@ always @(posedge exi) begin
                         32'hFFFFFFFF
                     );
                 end
+
+                if (!i8[4]) 
+                    updta();
             end
 
             // More
@@ -221,7 +245,6 @@ always @(posedge exi) begin
                 end
                 endcase
             end
-
             default: ;
         endcase
     end

@@ -5,8 +5,10 @@ let cpu = new cpuEmus.cpuGen3();
 let rom = g3asm.parseAsm(`
     local 0xf0000
 reset:
-    mxl %a $10
-    
+    li %sp $0xf00
+    swn %a %sp+%z $0 $4
+    lwp %a %sp+%z $1 $4
+
 tax:
     rsv (0xfff0-$)
     li %l $reset
@@ -81,7 +83,7 @@ cpu.rst = (a) => {
     pc = 0xFFFF0;
 }
 cpu.jf = (a) => {
-    pc = a - 6;
+    pc = a - 3;
 }
 cpu.rex = ReadBus;
 cpu.wex = WriteBus;

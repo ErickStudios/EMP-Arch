@@ -113,7 +113,7 @@ export function LineAsm(line, context) {
         return a;
     }
     function getRegOf(name) {
-        return ({Z:0,A:1,X:2,Y:3,W:4,N:5, LNK:6, L:6})[name.toUpperCase()];
+        return ({Z:0,A:1,X:2,Y:3,W:4,N:5, LNK:6, L:6, SP:7})[name.toUpperCase()];
     }
     function getOperatorOf(name) {
         return ({ADD:0,SUB:1,MUL:2,DIV:3,XOR:4,OR:5,AND:6,SHL:7,SHR:8})[name.toUpperCase()];
@@ -132,6 +132,16 @@ export function LineAsm(line, context) {
     addi %rd %ra $i # 0b0010:0b0001 0bRD:0bRA 0x?? (add imm)
     sub %rd %ra %rb # 0b0010:0b0010 0bRD:0bRA:0bRB (sub)
     subi %rd %ra $i # 0b0010:0b0011 0bRD:0bRA 0x?? (sub imm)
+    mul %rd %ra %rb # 0b0010:0b0100 0bRD:0bRA:0bRB (mul 350+)
+    muli %rd %ra $i # 0b0010:0b0101 0bRD:0bRA 0x?? (mul imm 350+)
+    div %rd %ra %rb # 0b0010:0b0110 0bRD:0bRA:0bRB (div 350+)
+    divi %rd %ra $i # 0b0010:0b0111 0bRD:0bRA 0x?? (div imm 350+)
+    and %rd %ra %rb # 0b0010:0b1000 0bRD:0bRA:0bRB (and 370+)
+    andi %rd %ra $i # 0b0010:0b1001 0bRD:0bRA 0x?? (and imm 370+)
+    orb %rd %ra %rb # 0b0010:0b1010 0bRD:0bRA:0bRB (or 370+)
+    orbi %rd %ra $i # 0b0010:0b1011 0bRD:0bRA 0x?? (or imm 370+)
+    xor %rd %ra %rb # 0b0010:0b1100 0bRD:0bRA:0bRB (xor 370+)
+    xori %rd %ra $i # 0b0010:0b1101 0bRD:0bRA 0x?? (xor imm 370+)
     mv %rd %rs      # 0b0001:0b0010 0bRD:0bRS :: %rd = %rs
     mh %r $i        # 0b0001:0bRRR0 0x???? (load high) :: %r = %r | (i << 16)
     ml %r $l        # 0b0001:0bRRR1 0x???? (load low) :: %r = %r | i
@@ -162,6 +172,20 @@ export function LineAsm(line, context) {
                 {type: 'const', value: 0, bits: 2},
                 {type: 'imm', bits: 8}
             ], }
+        }
+
+        function FastMemoryOperation2(ope, lat) {
+            return [
+                {type: 'const', value: (ope << 1) | 1, bits: 8},
+                {type: 'reg', bits: 3},
+                {type: 'reg', bits: 3},
+                {type: 'str', value: '+'},
+                {type: 'reg', bits: 3},
+                {type: 'const', value: 0, bits: (20-17)-1},
+                {type: 'imm', bits: 1},
+                {type: 'const', value: lat & 1, bits: 1},
+                {type: 'imm', bits: 3},
+            ]
         }
 
         const instrs = {
@@ -255,6 +279,20 @@ export function LineAsm(line, context) {
             ...FastOperationsCreator('AND', 0b100),
             ...FastOperationsCreator('ORB', 0b101),
             ...FastOperationsCreator('XOR', 0b110),
+            LWP: FastMemoryOperation2(0b0000110, 0),
+            LWN: FastMemoryOperation2(0b0000110, 1),
+            LHP: FastMemoryOperation2(0b0000101, 0),
+            LHN: FastMemoryOperation2(0b0000101, 1),
+            LBP: FastMemoryOperation2(0b0000100, 0),
+            LBN: FastMemoryOperation2(0b0000100, 1),
+
+            SWP: FastMemoryOperation2(0b0000010, 0),
+            SWN: FastMemoryOperation2(0b0000010, 1),
+            SHP: FastMemoryOperation2(0b0000001, 0),
+            SHN: FastMemoryOperation2(0b0000001, 1),
+            SBP: FastMemoryOperation2(0b0000000, 0),
+            SBN: FastMemoryOperation2(0b0000000, 1),
+            
             LW: [
                 {type: 'const', value: 0b00001100, bits: 8},
                 {type: 'reg', bits: 3},
