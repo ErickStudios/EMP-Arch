@@ -3,29 +3,45 @@ import { g3asm, cpuEmus } from "./Toolchain/emukit.js"
 
 let cpu = new cpuEmus.cpuGen3();
 let roma = g3asm.parseAsm(`
-    #local   0xf0000 # ROM location
-
 reset:
-    li      %sp $0xf00 # load our stack
-    addi    %a %z $5 # a = 0 + 5 = a = 5
-    addi    %x %z $4 # x = 0 + 4 = x = 4
-    swn     %lnk %sp+%z $0 $4 # store lnk original value in stack
-    adr     %lnk $mulrut # load mulrut addr in lnk
-    jf      %lnk %z $0 # jmp to addr in lnk
-    lwp     %lnk %sp+%z $1 $4 # recover lnk original from stack
-                              # important in functions inside others
-                              # or sub routines in routine function 
-    swn     %a %sp+%z $0 $4 # store in stack
-    adr     %lnk $tax
+    adr     %sp $stack # load our stack
+
+    swn     %lnk %sp+%z $0 $4
+    mxl     %a $5
+    swn     %a %sp+%z $0 $4
+    mxl     %a $6
+    swn     %a %sp+%z $0 $4
+    adr     %lnk $manual_mul
     jf      %lnk %z $0
+    addi    %sp %sp $8
+    lwp     %lnk %sp+%z $1 $4
+    sw      %a %z+%z
 
 .hang:
     adr     %lnk $.hang # load hang addr in lnk
     jf      %lnk %z $0 # jmp to addr in lnk
 
-mulrut:
-    mul     %a %a %x # a = a * x
-    jf      %lnk %z $0 # returns with whatever nature spat into LNK
+    # int manual_mul(int a, int b);
+manual_mul:
+    mxl     %n $4 # stacklast + 4
+    lw      %y %sp+%n
+    mxl     %n $8 # stacklast + 8
+    lw      %x %sp+%n # get param A
+    mxl     %a $0 # reset a
+    swn     %lnk %sp+%z $0 $4 # save lnk
+.loop:
+    adr     %lnk $.end
+    jf      %lnk %y $1 # if zero
+    subi    %y %y $1 # decrement iterations
+    add     %a %a %x # increment acumulator
+    adr     %lnk $.loop # load loop
+    jf      %lnk %z $0 # repeat
+.end:
+    lwp     %lnk %sp+%z $1 $4 # recover lnk
+    jf      %lnk %z $0 # return
+
+    rsv     (4*10)
+stack:
 
     rsv     (0xfff0-$) # reserve to reset vector of this specific machine
 tax:
@@ -38,6 +54,8 @@ let pc;
 
 // Write Bus 8 bit
 function WriteBus8(adr, val) {
+    if (adr >= 0xF0000 && adr <= 0xFFFFF)
+        rom[adr - 0xF0000] = val;
 }
 
 // Write Bus 16 bit

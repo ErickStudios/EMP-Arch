@@ -1,0 +1,51 @@
+
+    # STDC Binds for EMP3G
+    # 
+    # on entry function:
+    #   sp = EOP (end of params, raw bytes, function specific)
+    #   lnk (autocfged) = return address
+    # on end:
+    #   a = retval
+    # recomend use
+    #   n = offset to get (pstart - pindexptr)
+    #   lw %w %sp+%n = load 32 bit param on ptr start
+    #   to end function:
+    #       jf %lnk %z $0 # but dont load address before the instr
+    #
+    # before call sub method
+    #   swn     %lnk %sp+%z $0 $4 # save stack
+    #   ...swn  %exp %sp+%z $0 $psize # params here
+    #   adr     %lnk $func # (in case of the func is in the binary)
+    #   jf      %lnk %z $0 # jump to function
+    #   addi    %sp %sp $psallsize
+    #   lwp     %lnk %sp+%z $1 $4 # recover ptrof original ret addr
+
+main:
+    swn     %lnk %sp+%z $0 $4
+    mxl     %a $5
+    swn     %a %sp+%z $0 $4
+    mxl     %a $6
+    swn     %a %sp+%z $0 $4
+    adr     %lnk $manual_mul
+    jf      %lnk %z $0
+    addi    %sp %sp $psallsize
+    lwp     %lnk %sp+%z $1 $4
+
+    # int manual_mul(int a, int b);
+manual_mul:
+    mxl     %n $4 # stacklast + 4
+    lw      %y %sp+%n
+    mxl     %n $8 # stacklast + 8
+    lw      %x %sp+%n # get param A
+    mxl     %a $0 # reset a
+    swn     %lnk %sp+%z $0 $4 # save lnk
+.loop:
+    adr     %lnk $.end
+    jf      %lnk %y $1 # if zero
+    subi    %y %y $1 # decrement iterations
+    add     %a %a %x # increment acumulator
+    adr     %lnk $.loop # load loop
+    jf      %lnk %z $0 # repeat
+.end:
+    lwp     %lnk %sp+%z $1 $4 # recover lnk
+    jf      %lnk %z $0 # return
