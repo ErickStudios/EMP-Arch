@@ -2113,7 +2113,8 @@ function LineAsm3(line, context) {
     if (peek().value == ".") {
       consume();
       info.label = true;
-      return context.symbs.get(context.currentLabel + "." + consume().value);
+      let nat = context.currentLabel + "." + consume().value;
+      return context.symbs.get(nat) ?? 0;
     }
     if (context.equals.has(peek().value)) {
       return context.equals.get(consume().value);

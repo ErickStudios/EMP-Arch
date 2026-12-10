@@ -6,6 +6,9 @@ import * as asm3 from "./gen3lib.js";
 
 let asmFile = argv[2];
 let outpudFile = argv[3];
+if (outpudFile.startsWith('-g')) {
+    outpudFile = null;
+}
 let asmFileContent = fileSystem.readFileSync(asmFile, 'utf-8');
 
 let fna = argv.includes('-g2') ? asm2.parseAsm : ( 
@@ -16,6 +19,11 @@ let fna = argv.includes('-g2') ? asm2.parseAsm : (
 let resulta = fna(asmFileContent);
 let result = resulta.result;
 let hex = result.map(b => b.toString(16).padStart(2, '0')).join('\n');
+
+if (!outpudFile) {
+    console.log(result.length,result)
+    exit(0);
+}
 
 if (argv.includes("-d")) {
     hex = result.map(b => b.toString()).join('\n');

@@ -3,6 +3,46 @@ import { g3asm, cpuEmus } from "./Toolchain/emukit.js"
 
 let cpu = new cpuEmus.cpuGen3();
 let roma = g3asm.parseAsm(`
+
+fact:
+    swn %lnk %sp+%z $0 $4
+    swn %x %sp+%z $0 $4
+    swn %y %sp+%z $0 $4
+    swn %w %sp+%z $0 $4
+    mxl %n $16
+    lw %x %sp+%n
+    mxl %y $1
+    sub %x %y %x
+    adr %w $__endif_1
+    jf %w %x $2
+    mxl %a $1
+    lwp %w %sp+%z $1 $4
+    lwp %y %sp+%z $1 $4
+    lwp %x %sp+%z $1 $4
+    lwp %lnk %sp+%z $1 $4
+    jf %lnk %z $0
+__endif_1:
+    mxl %n $16
+    lw %a %sp+%n
+    swn %a %sp+%z $0 $4
+    swn %lnk %sp+%z $0 $4
+    mxl %n $16
+    lw %x %sp+%n
+    subi %x %x $1
+    swn %x %sp+%z $0 $4
+    adr %lnk $fact
+    jf %lnk %z $0
+    addi %sp %sp $4
+    lwp %lnk %sp+%z $1 $4
+    add %x %a %z
+    lwp %a %sp+%z $1 $4
+    mul %a %a %x
+    lwp %w %sp+%z $1 $4
+    lwp %y %sp+%z $1 $4
+    lwp %x %sp+%z $1 $4
+    lwp %lnk %sp+%z $1 $4
+    jf %lnk %z $0
+
 reset:
     adr     %sp $stack          # load our stack
 
@@ -11,7 +51,7 @@ reset:
     swn     %a %sp+%z $0 $4     # push param
     mxl     %a $6               # set param
     swn     %a %sp+%z $0 $4     # push param
-    adr     %lnk $manual_mul    # load relative procedure address
+    adr     %lnk $fact          # load relative procedure address
     jf      %lnk %z $0          # jump to routine
     addi    %sp %sp $8          # clear params
     lwp     %lnk %sp+%z $1 $4   # recover lnk

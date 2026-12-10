@@ -1339,7 +1339,8 @@ function LineAsm3(line, context) {
     if (peek().value == ".") {
       consume();
       info.label = true;
-      return context.symbs.get(context.currentLabel + "." + consume().value);
+      let nat = context.currentLabel + "." + consume().value;
+      return context.symbs.get(nat) ?? 0;
     }
     if (context.equals.has(peek().value)) {
       return context.equals.get(consume().value);
@@ -1513,6 +1514,10 @@ var fna = argv.includes("-g2") ? parseAsm2 : argv.includes("-g3") ? parseAsm3 : 
 var resulta = fna(asmFileContent);
 var result = resulta.result;
 var hex = result.map((b) => b.toString(16).padStart(2, "0")).join("\n");
+if (!outpudFile) {
+  console.log(result);
+  exit(0);
+}
 if (argv.includes("-d")) {
   hex = result.map((b) => b.toString()).join("\n");
 } else if (argv.includes("-rbin")) {
