@@ -1,59 +1,57 @@
 
 import { g3asm, cpuEmus } from "./Toolchain/emukit.js"
+import * as rl from 'readline/promises'
 
 let cpu = new cpuEmus.cpuGen3();
 let roma = g3asm.parseAsm(`
-
 fact:
-    swn %lnk %sp+%z $0 $4
-    swn %x %sp+%z $0 $4
-    swn %y %sp+%z $0 $4
-    swn %w %sp+%z $0 $4
-    mxl %n $16
-    lw %x %sp+%n
-    mxl %y $1
-    sub %x %y %x
-    adr %w $__endif_1
-    jf %w %x $2
-    mxl %a $1
-    lwp %w %sp+%z $1 $4
-    lwp %y %sp+%z $1 $4
-    lwp %x %sp+%z $1 $4
-    lwp %lnk %sp+%z $1 $4
-    jf %lnk %z $0
+swn %lnk %sp+%z $0 $4
+swn %x %sp+%z $0 $4
+swn %y %sp+%z $0 $4
+swn %w %sp+%z $0 $4
+mxl %n $20
+lw %x %sp+%n
+mxl %y $1
+sub %x %y %x
+adr %w $__endif_1
+jf %w %x $2
+mxl %a $1
+lwp %w %sp+%z $1 $4
+lwp %y %sp+%z $1 $4
+lwp %x %sp+%z $1 $4
+lwp %lnk %sp+%z $1 $4
+jf %lnk %z $0
 __endif_1:
-    mxl %n $16
-    lw %a %sp+%n
-    swn %a %sp+%z $0 $4
-    swn %lnk %sp+%z $0 $4
-    mxl %n $16
-    lw %x %sp+%n
-    subi %x %x $1
-    swn %x %sp+%z $0 $4
-    adr %lnk $fact
-    jf %lnk %z $0
-    addi %sp %sp $4
-    lwp %lnk %sp+%z $1 $4
-    add %x %a %z
-    lwp %a %sp+%z $1 $4
-    mul %a %a %x
-    lwp %w %sp+%z $1 $4
-    lwp %y %sp+%z $1 $4
-    lwp %x %sp+%z $1 $4
-    lwp %lnk %sp+%z $1 $4
-    jf %lnk %z $0
+mxl %n $20
+lw %a %sp+%n
+swn %a %sp+%z $0 $4
+swn %lnk %sp+%z $0 $4
+mxl %n $28
+lw %x %sp+%n
+subi %x %x $1
+swn %x %sp+%z $0 $4
+adr %lnk $fact
+jf %lnk %z $0
+addi %sp %sp $4
+lwp %lnk %sp+%z $1 $4
+add %x %a %z
+lwp %a %sp+%z $1 $4
+mul %a %a %x
+lwp %w %sp+%z $1 $4
+lwp %y %sp+%z $1 $4
+lwp %x %sp+%z $1 $4
+lwp %lnk %sp+%z $1 $4
+jf %lnk %z $0
 
 reset:
     adr     %sp $stack          # load our stack
 
     swn     %lnk %sp+%z $0 $4   # save lnk
-    mxl     %a $5               # set param
-    swn     %a %sp+%z $0 $4     # push param
-    mxl     %a $6               # set param
+    mxl     %a $10               # set param
     swn     %a %sp+%z $0 $4     # push param
     adr     %lnk $fact          # load relative procedure address
     jf      %lnk %z $0          # jump to routine
-    addi    %sp %sp $8          # clear params
+    addi    %sp %sp $4          # clear params
     lwp     %lnk %sp+%z $1 $4   # recover lnk
     sw      %a %z+%z            # store for test
 
@@ -61,26 +59,7 @@ reset:
     adr     %lnk $.hang         # load hang addr in lnk
     jf      %lnk %z $0          # jmp to addr in lnk
 
-    # int manual_mul(int a, int b);
-manual_mul:
-    mxl     %n $4               # stacklast + 4
-    lw      %y %sp+%n           # load b
-    mxl     %n $8               # stacklast + 8
-    lw      %x %sp+%n           # get param A
-    mxl     %a $0               # reset a
-    swn     %lnk %sp+%z $0 $4   # save lnk
-.loop:
-    adr     %lnk $.end          # load adr of end
-    jf      %lnk %y $1          # if zero
-    subi    %y %y $1            # decrement iterations
-    add     %a %a %x            # increment acumulator
-    adr     %lnk $.loop         # load loop
-    jf      %lnk %z $0          # repeat
-.end:
-    lwp     %lnk %sp+%z $1 $4   # recover lnk
-    jf      %lnk %z $0          # return
-
-    rsv     (4*10)
+    rsv     (4*200)
 stack:
 
     rsv     (0xfff0-$)          # reserve to reset vector of this specific machine
@@ -126,6 +105,8 @@ function WriteBus(adr, mft, val) {
 function ReadBus8(adr) {
     if (adr >= 0xF0000 && adr <= 0xFFFFF)
         return rom[adr - 0xF0000];
+
+    return 0;
 }
 
 // Read Bus 16 bit
@@ -169,14 +150,27 @@ cpu.getip = () => pc;
 
 cpu.rst()
 
-let v = setInterval(function () {
+let busTrace = [];
+
+function Letar() {
+    busTrace = [];
     let opc = pc;
-    let ins = FetchInstruction(
-        pc
-    ); 
+    let ins = FetchInstruction(pc);
+    let disasm = g3asm.LineDisasm(ins);
+
     cpu.exi(ins);
 
-    console.log(`#${opc.toString(16).padStart(8, '0')} ${ins.toString(16).padStart(6, '0')} ${g3asm.LineDisasm(ins)}`)
+    let registros = `A: ${cpu.a} X: ${cpu.x} Y: ${cpu.y} W: ${cpu.w} N: ${cpu.n} LNK: ${cpu.lnk} SP: ${cpu.sp}`;
+
+    console.log(`#${opc.toString(16).padStart(8, '0')} ${ins.toString(16).padStart(6, '0')} ${disasm}`);
+    console.log(`   ${registros}`);
+    for (const t of busTrace) {
+        console.log(`   ${t}`);
+    }
 
     pc += 3;
-}, 50)
+}
+
+for (let index = 0; index < 100000; index++) {
+    Letar();    
+}

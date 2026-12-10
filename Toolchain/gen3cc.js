@@ -626,6 +626,7 @@ class Emp3gMaker {
         this.paramOffsets = Object.create(null); // paramName -> { offset, byteSize, suffix }
         this.localOffsets = Object.create(null); // localName -> { offset, byteSize, suffix, type }
         this.currentFrameBytes = 0;
+        this.stackDelta = 0;
     }
 
     getTypeByteSizeAndSuffix(type) {
@@ -639,6 +640,11 @@ class Emp3gMaker {
             return { byteSize: C_TYPE_SIZES.long, suffix: 'w' };
         }
         return { byteSize: 4, suffix: 'w' };
+    }
+
+    getParamStackOffset(pInfo) {
+        const savedRegsBytes = 4 * 4;
+        return pInfo.offset + this.currentFrameBytes + savedRegsBytes + this.stackDelta;
     }
 
     collectLocalVars(stmts, startOffset = 0) {
@@ -761,18 +767,20 @@ class Emp3gMaker {
         if (expr.kind === 'IdentifierExpr') {
             if (Object.prototype.hasOwnProperty.call(this.paramOffsets, expr.name)) {
                 const pInfo = this.paramOffsets[expr.name];
+                const adjustedOffset = this.getParamStackOffset(pInfo);
                 if (atExpr) {
-                    return [new InstructionLabel(`load_param_${pInfo.suffix}`, [reg, pInfo.offset + (4*3), this.currentFrameBytes])];
+                    return [new InstructionLabel(`load_param_${pInfo.suffix}`, [reg, adjustedOffset, this.currentFrameBytes])];
                 }
-                return [new InstructionLabel('param_addr', [reg, pInfo.offset, this.currentFrameBytes])];
+                return [new InstructionLabel('param_addr', [reg, adjustedOffset, this.currentFrameBytes])];
             }
 
             if (Object.prototype.hasOwnProperty.call(this.localOffsets, expr.name)) {
                 const lInfo = this.localOffsets[expr.name];
+                const adjustedOffset = lInfo.offset + this.stackDelta;
                 if (atExpr && !(lInfo.type instanceof TypeArrayUsage)) {
-                    return [new InstructionLabel(`load_local_${lInfo.suffix}`, [reg, lInfo.offset])];
+                    return [new InstructionLabel(`load_local_${lInfo.suffix}`, [reg, adjustedOffset])];
                 }
-                return [new InstructionLabel('local_addr', [reg, lInfo.offset])];
+                return [new InstructionLabel('local_addr', [reg, adjustedOffset])];
             }
 
             if (!Object.prototype.hasOwnProperty.call(this.symbols, expr.name)) {
@@ -796,10 +804,11 @@ class Emp3gMaker {
             const fnMeta = this.functions[fnName];
             const instrs = []
             if (atExpr && reg !== 'e1') {
+                this.stackDelta += 4;
                 instrs.push(new InstructionLabel('push', ['e1']));
             }
-
             
+            this.stackDelta += 4;
             instrs.push(new InstructionLabel('save_lnk', []))
             let totalParamsBytes = 0;
             for (let idx = 0; idx < expr.args.length; idx++) {
@@ -808,20 +817,20 @@ class Emp3gMaker {
                 const { byteSize } = this.getTypeByteSizeAndSuffix(paramType);
                 totalParamsBytes += byteSize;
 
-                instrs.push(
-                    ...this.emitExpr(argExpr, 2, true, depth + 1),
-                    new InstructionLabel('push_arg', ['e2', byteSize]),
-                );
+                instrs.push(...this.emitExpr(argExpr, 2, true, depth + 1));
+                instrs.push(new InstructionLabel('push_arg', ['e2', byteSize]));
+                this.stackDelta += byteSize;
             }
 
-            instrs.push(
-                new InstructionLabel('call_fn', [fnName, totalParamsBytes]),
-            );
+            instrs.push(new InstructionLabel('call_fn', [fnName, totalParamsBytes]));
+            this.stackDelta -= totalParamsBytes;
 
             if (atExpr && reg !== 'e1') {
                 instrs.push(new InstructionLabel('mov', [reg, 'e1']));
                 instrs.push(new InstructionLabel('pop', ['e1']));
+                this.stackDelta -= 4;
             }
+            this.stackDelta -= 4;
 
             return instrs;
         }

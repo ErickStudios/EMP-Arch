@@ -20,32 +20,38 @@
     #   addi    %sp %sp $psallsize
     #   lwp     %lnk %sp+%z $1 $4 # recover ptrof original ret addr
 
+#### example ####
+# (yeah i know that the instrucction mul and muli exists in the 350 to upper, but dont ruin the scencie of this
+# example for teach to future porters of GCC/Clang for EMP3G CPU)
+
 main:
-    swn     %lnk %sp+%z $0 $4
-    mxl     %a $5
-    swn     %a %sp+%z $0 $4
-    mxl     %a $6
-    swn     %a %sp+%z $0 $4
-    adr     %lnk $manual_mul
-    jf      %lnk %z $0
-    addi    %sp %sp $psallsize
-    lwp     %lnk %sp+%z $1 $4
+    # ...code
+    swn     %lnk %sp+%z $0 $4   # save lnk
+    mxl     %a $5               # set param
+    swn     %a %sp+%z $0 $4     # push param
+    mxl     %a $6               # set param
+    swn     %a %sp+%z $0 $4     # push param
+    adr     %lnk $manual_mul    # load relative procedure address
+    jf      %lnk %z $0          # jump to routine
+    addi    %sp %sp $8          # clear params
+    lwp     %lnk %sp+%z $1 $4   # recover lnk
+    # ...code
 
     # int manual_mul(int a, int b);
 manual_mul:
-    mxl     %n $4 # stacklast + 4
-    lw      %y %sp+%n
-    mxl     %n $8 # stacklast + 8
-    lw      %x %sp+%n # get param A
-    mxl     %a $0 # reset a
-    swn     %lnk %sp+%z $0 $4 # save lnk
+    mxl     %n $4               # stacklast + 4
+    lw      %y %sp+%n           # load b
+    mxl     %n $8               # stacklast + 8
+    lw      %x %sp+%n           # get param A
+    mxl     %a $0               # reset a
+    swn     %lnk %sp+%z $0 $4   # save lnk
 .loop:
-    adr     %lnk $.end
-    jf      %lnk %y $1 # if zero
-    subi    %y %y $1 # decrement iterations
-    add     %a %a %x # increment acumulator
-    adr     %lnk $.loop # load loop
-    jf      %lnk %z $0 # repeat
+    adr     %lnk $.end          # load adr of end
+    jf      %lnk %y $1          # if zero
+    subi    %y %y $1            # decrement iterations
+    add     %a %a %x            # increment acumulator
+    adr     %lnk $.loop         # load loop
+    jf      %lnk %z $0          # repeat
 .end:
-    lwp     %lnk %sp+%z $1 $4 # recover lnk
-    jf      %lnk %z $0 # return
+    lwp     %lnk %sp+%z $1 $4   # recover lnk
+    jf      %lnk %z $0          # return

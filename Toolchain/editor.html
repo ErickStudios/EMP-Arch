@@ -40,9 +40,11 @@
                         [/\b\d+\b/, 'number'],
 
                         [/\b\w+\b\:/i, 'variable'],
-                        [/\b(\$|#|\%)\b/, 'types'],
+                        [/\$|\%/, 'type'],
 
                         [/\b(rsv|local|reserve|li|adr|dw|dq|dd|db|byte|word|half)\b/i, 'keyword.flow'],
+                        [/\.(set)\b/i, 'keyword.flow'],
+
                         [/\b(add|addi|sub|subi|mul|muli|div|divi|and|andi|orb|orbi|xor|xori|lw|lwn|lwp|sw|swn|swp|lh|lhn|lhp|sh|shn|shp|lb|lbn|lbp|sb|sbn|sbp|ml|mh|mxl|jf)\b/i, 'keyword'],
                         [/\w+h?/i, 'variable'],
 
@@ -52,9 +54,9 @@
                         // Cadenas de texto
                         [/"([^"\\]|\\.)*$/, 'string.invalid'],
                         [/"/, { token: 'string.quote', bracket: '@open', next: '@string' }],
-                        
-                        [/\b\w+\b/, 'keyword']
-                        
+
+                        [/\b[A-Z_][A-Z_0-9]*\b/, 'delimiter'],
+                        [/\b\w+\b/, 'variable']
                     ],
 
                     string: [
@@ -70,6 +72,8 @@
                 language: 'mi-lenguaje',
                 theme: 'vs-dark'
             });
+
+            console.log(monaco)
 
             window.edit0 = editor
         });

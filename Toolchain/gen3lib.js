@@ -669,9 +669,15 @@ export function LineAsm(line, context) {
         else if (peek().value == '.') {
             consume();
             let ident = consume().value;
-            expect(":");
-            if (!('ita' in context))
-                context.symbs.set(context.currentLabel + '.' + ident, context.currentIp);
+            if (ident.toUpperCase() === 'SET') {
+                let name = consume().value;
+                context.equals.set(name, parseSyntx());
+            }
+            else {
+                expect(":");
+                if (!('ita' in context))
+                    context.symbs.set(context.currentLabel + '.' + ident, context.currentIp);
+            }
         }
         else if (peek().type == 'identifier') {
             let ident = consume().value;
