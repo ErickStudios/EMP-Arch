@@ -3,7 +3,7 @@ fact:
     swn %x %sp+%z $0 $4
     swn %y %sp+%z $0 $4
     swn %w %sp+%z $0 $4
-    mxl %n $16
+    mxl %n $20
     lw %x %sp+%n
     mxl %y $1
     sub %x %y %x
@@ -15,12 +15,12 @@ fact:
     lwp %x %sp+%z $1 $4
     lwp %lnk %sp+%z $1 $4
     jf %lnk %z $0
-    __endif_1:
-    mxl %n $16
+__endif_1:
+    mxl %n $20
     lw %a %sp+%n
-    swn %lnk %sp+%z $0 $4
     swn %a %sp+%z $0 $4
-    mxl %n $16
+    swn %lnk %sp+%z $0 $4
+    mxl %n $28
     lw %x %sp+%n
     subi %x %x $1
     swn %x %sp+%z $0 $4
@@ -36,4 +36,3 @@ fact:
     lwp %x %sp+%z $1 $4
     lwp %lnk %sp+%z $1 $4
     jf %lnk %z $0
-    

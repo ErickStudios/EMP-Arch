@@ -29,7 +29,7 @@ const IMMEDIATE_OP_MNEMONICS = Object.freeze({
     '||': 'orbi',
 });
 
-class InstructionLabel {
+export class InstructionLabel {
     constructor(ty, datas=[]) {
         this.ty = ty;
         this.datas = datas;
@@ -209,7 +209,7 @@ function tokenize(code) {
     return tokens;
 }
 
-function parseProgram(tokens) {
+export function parseProgram(tokens) {
     if (typeof tokens === 'string') {
         return parseProgram(tokenize(tokens));
     }
@@ -328,7 +328,55 @@ function parseProgram(tokens) {
         return expr;
     }
 
+    function isTypeCast() {
+        if (peek()?.value !== '(') return false;
+
+        const savedIndex = i;
+        try {
+            consume(); // '('
+            const nextTok = peek();
+            if (!nextTok) {
+                i = savedIndex;
+                return false;
+            }
+
+            const isKnownTypeStart =
+                nextTok.value === 'struct' ||
+                Object.prototype.hasOwnProperty.call(C_TYPE_SIZES, nextTok.value);
+
+            const afterFirst = peek(1);
+            const looksLikeType =
+                isKnownTypeStart ||
+                (nextTok.type === 'identifier' &&
+                    afterFirst &&
+                    (afterFirst.value === '*' ||
+                        afterFirst.value === '[' ||
+                        afterFirst.value === ')'));
+
+            if (!looksLikeType) {
+                i = savedIndex;
+                return false;
+            }
+
+            parseType();
+            expect(')');
+            i = savedIndex;
+            return true;
+        } catch {
+            i = savedIndex;
+            return false;
+        }
+    }
+
     function parseUnaryExpr() {
+        if (isTypeCast()) {
+            consume(); // '('
+            const targetType = parseType();
+            expect(')');
+            const operand = parseUnaryExpr();
+            return { kind: 'CastExpr', targetType, operand };
+        }
+
         const tok = peek();
         if (tok?.value === '*') {
             consume();
@@ -616,7 +664,7 @@ const BINARY_OP_MNEMONICS = Object.freeze({
     '&&': 'and',
     '||': 'orb',
 });
-class Emp3gMaker {
+export class Emp3gMaker {
 
     constructor() {
         this.symbols = Object.create(null);
@@ -627,6 +675,13 @@ class Emp3gMaker {
         this.localOffsets = Object.create(null); // localName -> { offset, byteSize, suffix, type }
         this.currentFrameBytes = 0;
         this.stackDelta = 0;
+    }
+
+    /** 
+     * @param {string | {type: string, value: number | string}[]} sourceCode 
+     */
+    static directCompilation(sourceCode) {
+        return new Emp3gMaker().compile(parseProgram(sourceCode));
     }
 
     getTypeByteSizeAndSuffix(type) {
@@ -686,7 +741,9 @@ class Emp3gMaker {
         if (expr.kind === 'IdentifierExpr') {
             return this.symbols[expr.name] || null;
         }
-
+        if (expr.kind === 'CastExpr') {
+            return expr.targetType;
+        }
         if (expr.kind === 'CallExpr' && expr.callee.kind === 'IdentifierExpr') {
             const fn = this.functions[expr.callee.name];
             return fn ? fn.returnType : new TypePrimitiveUsage(C_TYPE_SIZES.int);
@@ -761,9 +818,12 @@ class Emp3gMaker {
             new InstructionLabel('jf', [addrReg, cmpReg, 1]),
         ];
     }
-    emitExpr(expr, regNum, atExpr = false, depth = 0) {
+    emitExpr(expr, regNum, atExpr = false, depth = 0, noEmPtr = false) {
         const reg = 'e' + String(regNum);
-
+        if (expr.kind === 'CastExpr') {
+            const isLiteralAddr = expr.operand.kind === 'LiteralExpr';
+            return this.emitExpr(expr.operand, regNum, atExpr, depth, noEmPtr || isLiteralAddr);
+        }
         if (expr.kind === 'IdentifierExpr') {
             if (Object.prototype.hasOwnProperty.call(this.paramOffsets, expr.name)) {
                 const pInfo = this.paramOffsets[expr.name];
@@ -895,12 +955,22 @@ class Emp3gMaker {
         if (expr.kind === 'DerefExpr') {
             const pointeeType = this.resolveExprType(expr);
             const suffix = pointeeType instanceof TypePrimitiveUsage ? pointeeType.suffix : 'w';
-            const innerInstrs = this.emitExpr(expr.operand, regNum, false, depth + 1);
-            return [
-                ...innerInstrs,
-                ...([new InstructionLabel('loadp', [reg])]),
-                ...((atExpr) ? [new InstructionLabel(`load${suffix}`, [reg])] : []),
-            ];
+            const isDirectLiteralCast =
+                expr.operand.kind === 'CastExpr' &&
+                expr.operand.operand.kind === 'LiteralExpr';
+
+            const innerInstrs = this.emitExpr(expr.operand, regNum, false, depth + 1, noEmPtr || isDirectLiteralCast);
+            const instrs = [...innerInstrs];
+
+            if (!noEmPtr && !isDirectLiteralCast) {
+                instrs.push(new InstructionLabel('loadp', [reg]));
+            }
+
+            if (atExpr) {
+                instrs.push(new InstructionLabel(`load${suffix}`, [reg]));
+            }
+
+            return instrs;
         }
 
         if (expr.kind === 'IndexExpr') {
@@ -1100,7 +1170,7 @@ class Emp3gMaker {
                 Object.prototype.hasOwnProperty.call(this.localOffsets, node.target.name)
             ) {
                 const lInfo = this.localOffsets[node.target.name];
-                const rightInstrs = this.emitExpr(node.value, 2, true, 0);
+                const rightInstrs = this.emitExpr(node.value, 2, true, 0, false);
                 return [
                     ...rightInstrs,
                     new InstructionLabel(`store_local_${info.suffix}`, ['e2', lInfo.offset]),
@@ -1108,7 +1178,7 @@ class Emp3gMaker {
             }
 
             const rightInstrs = this.emitExpr(node.value, 2, true, 0);
-            const leftInstrs = this.emitExpr(node.target, 1, false, 0);
+            const leftInstrs = this.emitExpr(node.target, 1, false, 0, false);
             const storeTy = info.isPointerOrIndex ? `storep${info.suffix}` : `store${info.suffix}`;
 
             return [
@@ -1143,7 +1213,7 @@ class Emp3gMaker {
     }
 }
 
-function instructionParseToAsm(instr) {
+export function instructionParseToAsm(instr) {
     let mapedt = {
         'e1': 'a',
         'e2': 'x',
@@ -1292,7 +1362,7 @@ function instructionParseToAsm(instr) {
                 if (at <= 0xFFFF) 
                     return `mxl %${mapedt[instr.datas[0]]} $${at}`
                 else {
-                    return `li %${mapedt[instr.datas[0]]} %${at}`
+                    return `li %${mapedt[instr.datas[0]]} $${at}`
 
                 }
             default:
@@ -1356,7 +1426,7 @@ function instructionParseToAsm(instr) {
     }
  */
 
-let par = parseProgram(`
+/*let par = parseProgram(`
      int fact(int n) {
         if (n <= 1) {
             return 1;
@@ -1376,4 +1446,4 @@ for (const ins of xd) {
     if (ins instanceof InstructionLabel) {
         console.log(instructionParseToAsm(ins))
     }
-}
+}*/
