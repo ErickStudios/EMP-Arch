@@ -47,7 +47,7 @@ reset:
     adr     %sp $stack          # load our stack
 
     swn     %lnk %sp+%z $0 $4   # save lnk
-    mxl     %a $10               # set param
+    mxl     %a $5               # set param
     swn     %a %sp+%z $0 $4     # push param
     adr     %lnk $fact          # load relative procedure address
     jf      %lnk %z $0          # jump to routine

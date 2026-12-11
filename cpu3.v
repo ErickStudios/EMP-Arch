@@ -104,6 +104,18 @@ task poke(
     endcase
 endtask
 
+function [15:0] getFlagsFromFlat(
+    input [31:0] f
+);
+begin
+    getFlagsFromFlat = 0;
+    getFlagsFromFlat[0] = 1;
+    getFlagsFromFlat[1] = (f == 0);
+    getFlagsFromFlat[2] = (f[31]); 
+    getFlagsFromFlat[3] = (f!= 0 &&!f[31]);
+end
+endfunction
+
 task updta();
 begin
     // dop
@@ -240,10 +252,7 @@ always @(posedge exi) begin
                 // Jump Flag
                 3'b000: begin
                     tmp = peek(ra);
-                    flags[0] = 1;
-                    flags[1] = (tmp == 0);
-                    flags[2] = (tmp[31]); 
-                    flags[3] = (tmp!= 0 &&!tmp[31]);
+                    flags = getFlagsFromFlat(tmp);
 
                     // flags
                     if (flags[i16[9:6]]) begin
@@ -257,6 +266,17 @@ always @(posedge exi) begin
                     gip = 1;
                     rsi = ra;
                     ti8 = i8;
+                end end
+                // Cmp = Boolean cmp make conditional
+                3'b010: begin if (MODEL_TYPE >= 3805) begin
+                    tmp = {16'h0, getFlagsFromFlat(peek(ra))};
+                    flags = {16'h0, getFlagsFromFlat(peek(rb))};
+
+                    case ({ lowm, i8[6:6] })
+                    2'b00: tmp = tmp[i8[5:3]] & flags[i8[2:0]];
+                    2'b01: tmp = tmp[i8[5:3]] | flags[i8[2:0]];
+                    endcase
+                    poke(rd, tmp);
                 end end
                 endcase
             end

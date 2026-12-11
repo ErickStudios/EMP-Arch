@@ -304,7 +304,7 @@ export function parseProgram(tokens) {
 
     function parsePostfixExpr() {
         let expr = parsePrimaryExpr();
-        while (peek()?.value === '[' || peek()?.value === '(') {
+        while (peek()?.value === '[' || peek()?.value === '(' || peek()?.value === '.') {
             if (peek().value === '[') {
                 consume();
                 const index = parseExpr();
@@ -323,6 +323,13 @@ export function parseProgram(tokens) {
                 }
                 expect(')');
                 expr = { kind: 'CallExpr', callee: expr, args };
+            } else if (peek().value === '.') {
+                consume();
+                const memberTok = consume();
+                if (!memberTok || memberTok.type !== 'identifier') {
+                    throw new Error(`Expected member name after '.', got '${memberTok ? memberTok.value : 'EOF'}'`);
+                }
+                expr = { kind: 'MemberExpr', object: expr, member: String(memberTok.value) };
             }
         }
         return expr;
@@ -661,8 +668,8 @@ const BINARY_OP_MNEMONICS = Object.freeze({
     '&': 'and',
     '|': 'orb',
     '^': 'xor',
-    '&&': 'and',
-    '||': 'orb',
+    '&&': 'land',
+    '||': 'lor',
 });
 export class Emp3gMaker {
 
@@ -684,6 +691,31 @@ export class Emp3gMaker {
         return new Emp3gMaker().compile(parseProgram(sourceCode));
     }
 
+    getStructLayout(structName) {
+        const fields = this.structs[structName];
+        if (!fields) {
+            throw new Error(`Unknown struct type: '${structName}'`);
+        }
+
+        let offset = 0;
+        const fieldMap = Object.create(null);
+
+        for (const field of fields) {
+            const allocSize = field.type instanceof TypeArrayUsage
+                ? field.type.getByteSize()
+                : this.getTypeByteSizeAndSuffix(field.type).byteSize;
+
+            fieldMap[field.name] = {
+                offset,
+                byteSize: allocSize,
+                type: field.type,
+            };
+            offset += allocSize;
+        }
+
+        return { fields: fieldMap, totalBytes: offset };
+    }
+
     getTypeByteSizeAndSuffix(type) {
         if (type instanceof TypePrimitiveUsage) {
             return { byteSize: type.byteSize, suffix: type.suffix };
@@ -693,6 +725,9 @@ export class Emp3gMaker {
         }
         if (type instanceof TypeArrayUsage) {
             return { byteSize: C_TYPE_SIZES.long, suffix: 'w' };
+        }
+        if (type instanceof StructureUsage) {
+            return { byteSize: this.getStructLayout(type.structName).totalBytes, suffix: 'w' };
         }
         return { byteSize: 4, suffix: 'w' };
     }
@@ -739,7 +774,25 @@ export class Emp3gMaker {
     resolveExprType(expr) {
         if (!expr) return null;
         if (expr.kind === 'IdentifierExpr') {
+            if (Object.prototype.hasOwnProperty.call(this.localOffsets, expr.name)) {
+                return this.localOffsets[expr.name].type;
+            }
+            if (Object.prototype.hasOwnProperty.call(this.paramOffsets, expr.name)) {
+                return this.paramOffsets[expr.name].type;
+            }
             return this.symbols[expr.name] || null;
+        }
+        if (expr.kind === 'MemberExpr') {
+            const objType = this.resolveExprType(expr.object);
+            if (!(objType instanceof StructureUsage)) {
+                throw new Error(`Member access '.${expr.member}' on non-struct type`);
+            }
+            const layout = this.getStructLayout(objType.structName);
+            const fieldInfo = layout.fields[expr.member];
+            if (!fieldInfo) {
+                throw new Error(`Struct '${objType.structName}' has no field '${expr.member}'`);
+            }
+            return fieldInfo.type;
         }
         if (expr.kind === 'CastExpr') {
             return expr.targetType;
@@ -855,7 +908,40 @@ export class Emp3gMaker {
             }
             return instrs;
         }
+        if (expr.kind === 'MemberExpr') {
+            const objType = this.resolveExprType(expr.object);
+            if (!(objType instanceof StructureUsage)) {
+                throw new Error(`Member access '.${expr.member}' on non-struct type`);
+            }
+            const layout = this.getStructLayout(objType.structName);
+            const fieldInfo = layout.fields[expr.member];
+            if (!fieldInfo) {
+                throw new Error(`Struct '${objType.structName}' has no field '${expr.member}'`);
+            }
 
+            const suffix = fieldInfo.type instanceof TypePrimitiveUsage
+                ? fieldInfo.type.suffix
+                : 'w';
+            const offsetRegNum = regNum === 1 ? 2 : 1;
+            const offsetReg = 'e' + String(offsetRegNum);
+
+            const instrs = [
+                ...this.emitExpr(expr.object, regNum, false, depth + 1, noEmPtr),
+            ];
+
+            if (fieldInfo.offset !== 0) {
+                instrs.push(
+                    new InstructionLabel('li', [offsetReg, fieldInfo.offset]),
+                    new InstructionLabel('add', [reg, reg, offsetReg]),
+                );
+            }
+
+            if (atExpr && !(fieldInfo.type instanceof TypeArrayUsage)) {
+                instrs.push(new InstructionLabel(`load${suffix}`, [reg]));
+            }
+
+            return instrs;
+        }
         if (expr.kind === 'CallExpr') {
             if (expr.callee.kind !== 'IdentifierExpr') {
                 throw new Error('Only direct function calls are supported');
@@ -897,11 +983,69 @@ export class Emp3gMaker {
         if (expr.kind === 'BinaryExpr') {
             const immMnemonic = IMMEDIATE_OP_MNEMONICS[expr.op];
             const mnemonic = BINARY_OP_MNEMONICS[expr.op];
+            const oprTrans = {
+                '&&': 'land',
+                '||': 'lor'
+            }
+
+            let flags = {
+                '==': 1,
+                '<': 2,
+                '>': 3
+            }
+
+            if (expr.op in oprTrans) {
+                const rightRegNum = regNum + 1;
+                const rightReg = 'e' + String(rightRegNum);
+                
+                const leftInstrs = this.emitExpr(expr.left, regNum, true, depth + 1);
+                const rightInstrs = this.emitExpr(expr.right, rightRegNum, true, depth + 1);
+
+                const leftTrue = (!Array.isArray(leftInstrs) && leftInstrs.kind === 'operationBin') ? leftInstrs.flags : 3;
+                const rightTrue = (!Array.isArray(rightInstrs) && rightInstrs.kind === 'operationBin') ? rightInstrs.flags : 3;
+
+                function xa(tr) {
+                    return (!Array.isArray(tr) && tr.kind === 'operationBin') ? [
+                        ...tr.leftInstrs, 
+                        ...tr.rightInstrs,
+                        new InstructionLabel('sub', [tr.reg, tr.rightReg, tr.reg]),
+                    ] : tr;
+                }
+
+                const leftTr = xa(leftInstrs);
+                const rightTr = xa(rightInstrs);
+
+                return [
+                    ...leftTr,
+                    ...rightTr,
+                    new InstructionLabel(oprTrans[expr.op], [reg, reg, rightReg, leftTrue, rightTrue]),
+                ];
+            }
+
+            if (expr.op in flags) {
+                const rightRegNum = regNum + 1;
+                const rightReg = 'e' + String(rightRegNum);
+
+                const leftInstrs = this.emitExpr(expr.left, regNum, true, depth + 1);
+                const rightInstrs = this.emitExpr(expr.right, rightRegNum, true, depth + 1);
+
+                return {
+                    kind: 'operationBin',
+                    reg,
+                    rightReg,
+                    leftInstrs,
+                    rightInstrs,
+                    flags: flags[expr.op]
+                }
+            }
+
             if (!mnemonic) {
                 throw new Error(`Unsupported binary operator: '${expr.op}'`);
             }
 
             const commutativeOps = new Set(['+', '*', '&', '|', '^', '&&', '||']);
+
+
 
             if (
                 immMnemonic &&
@@ -924,13 +1068,13 @@ export class Emp3gMaker {
             ) {
                 const immVal = Number(expr.left.value);
                 const rightInstrs = this.emitExpr(expr.right, regNum, true, depth + 1);
+
                 return [
                     ...rightInstrs,
                     new InstructionLabel(immMnemonic, [reg, reg, immVal]),
                 ];
             }
 
-            // Caso general: dos registros
             const rightRegNum = regNum + 1;
             const rightReg = 'e' + String(rightRegNum);
 
@@ -1008,7 +1152,9 @@ export class Emp3gMaker {
     }
     inspectTarget(targetExpr) {
         const type = this.resolveExprType(targetExpr);
-        const isDeref = targetExpr?.kind === 'DerefExpr' || targetExpr?.kind === 'IndexExpr';
+        const isDeref = targetExpr?.kind === 'DerefExpr' || 
+                        targetExpr?.kind === 'IndexExpr' || 
+                        targetExpr?.kind === 'MemberExpr';
 
         let suffix = 'w';
         let byteSize = C_TYPE_SIZES.int;
@@ -1222,6 +1368,9 @@ export function instructionParseToAsm(instr) {
     }
     if (instr instanceof InstructionLabel) {
         switch (instr.ty) {
+            case 'land':
+            case 'lor':
+                return `${instr.ty} %${mapedt[instr.datas[0]]} %${mapedt[instr.datas[1]]} %${mapedt[instr.datas[2]]} $${instr.datas[3]} $${instr.datas[4]}`
             case 'ldi':
                 return `adr %${mapedt[instr.datas[0]]} $${instr.datas[1]}`
                 break;

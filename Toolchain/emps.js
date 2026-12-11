@@ -1464,9 +1464,14 @@ function LineAsm3(line, context) {
     } else if (peek().value == ".") {
       consume();
       let ident = consume().value;
-      expect(":");
-      if (!("ita" in context))
-        context.symbs.set(context.currentLabel + "." + ident, context.currentIp);
+      if (ident.toUpperCase() === "SET") {
+        let name = consume().value;
+        context.equals.set(name, parseSyntx());
+      } else {
+        expect(":");
+        if (!("ita" in context))
+          context.symbs.set(context.currentLabel + "." + ident, context.currentIp);
+      }
     } else if (peek().type == "identifier") {
       let ident = consume().value;
       if (peek().value.toUpperCase() == "EQU") {
@@ -1509,13 +1514,16 @@ function parseAsm3(code) {
 // Toolchain/sbin.js
 var asmFile = argv[2];
 var outpudFile = argv[3];
+if (outpudFile.startsWith("-g")) {
+  outpudFile = null;
+}
 var asmFileContent = fileSystem.readFileSync(asmFile, "utf-8");
 var fna = argv.includes("-g2") ? parseAsm2 : argv.includes("-g3") ? parseAsm3 : parseAsm;
 var resulta = fna(asmFileContent);
 var result = resulta.result;
 var hex = result.map((b) => b.toString(16).padStart(2, "0")).join("\n");
 if (!outpudFile) {
-  console.log(result);
+  console.log(result.length, result);
   exit(0);
 }
 if (argv.includes("-d")) {
