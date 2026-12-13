@@ -987,7 +987,9 @@ export class Emp3gMaker {
                 instrs.push(new InstructionLabel('push', ['e1']));
             }
             
-            this.stackDelta += 4;
+            this.stackDelta += 8;
+            instrs.push(new InstructionLabel('subi', ['stk', 'stk', 4]));
+
             instrs.push(new InstructionLabel('save_lnk', []))
             let totalParamsBytes = 0;
             for (let idx = 0; idx < expr.args.length; idx++) {
@@ -1009,7 +1011,9 @@ export class Emp3gMaker {
                 instrs.push(new InstructionLabel('pop', ['e1']));
                 this.stackDelta -= 4;
             }
-            this.stackDelta -= 4;
+            instrs.push(new InstructionLabel('addi', ['stk', 'stk', 4]));
+
+            this.stackDelta -= 8;
 
             return instrs;
         }
@@ -1436,7 +1440,8 @@ export function instructionParseToAsm(instr) {
         'e1': 'a',
         'e2': 'x',
         'e3': 'y',
-        'e4': 'w'
+        'e4': 'w',
+        'stk': 'sp'
     }
     if (instr instanceof InstructionLabel) {
         switch (instr.ty) {

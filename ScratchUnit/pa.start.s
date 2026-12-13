@@ -11,6 +11,6 @@ _start:
 mesg:
     byte 'Hi scratch from C!',0
 
-    rsv (4*100)
+    rsv (4*120)
 _stack:
-    rsv (4*8)
+    rsv (4*32)

@@ -9,8 +9,7 @@ int uart_putc(int c) {
 int uart_print(char* str) {
     char* l = str;
     while (*l) {
-        char x = *l;
-        uart_putc(x);
+        uart_putc(*l);
         l = l + 1;
     }
 }

@@ -1,6 +1,12 @@
 
+import { createInterface } from "node:readline/promises";
 import { g3asm, cpuEmus } from "../Toolchain/emukit.js"
 import { readFileSync } from 'node:fs';
+
+const rl = createInterface({
+    input: process.stdin, 
+    output: process.stdout
+})
 
 let cpu = new cpuEmus.cpuGen3();
 let romurl = new URL('pa.bin', import.meta.url);
@@ -93,7 +99,7 @@ cpu.rst()
 
 let busTrace = [];
 
-function Letar() {
+async function Letar() {
     busTrace = [];
     let opc = pc;
     let ins = FetchInstruction(pc);
@@ -103,17 +109,19 @@ function Letar() {
 
     let registros = `A: ${cpu.a} X: ${cpu.x} Y: ${cpu.y} W: ${cpu.w} N: ${cpu.n} LNK: ${cpu.lnk} SP: ${cpu.sp}`;
 
-    //if (false) {
+    if (false) {
         console.log(`#${opc.toString(16).padStart(8, '0')} ${ins.toString(16).padStart(6, '0')} ${disasm}`);
         console.log(`   ${registros}`);
         for (const t of busTrace) {
             console.log(`   ${t}`);
         }
-    //}
+    }
+
+    //await rl.question('x')
 
     pc += 3;
 }
 
-for (let index = 0; index < 100; index++) {
-    Letar();    
+for (let index = 0; index < 1000; index++) {
+    await Letar();    
 }
