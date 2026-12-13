@@ -7,8 +7,9 @@ mxl %n $20
 lw %x %sp+%n
 mxl %y $1
 sub %x %y %x
+lor %x %x %x $2 $1
 adr %w $__endif_1
-jf %w %x $2
+jf %w %x $3
 mxl %a $1
 lwp %w %sp+%z $1 $4
 lwp %y %sp+%z $1 $4

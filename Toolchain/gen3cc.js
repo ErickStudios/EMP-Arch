@@ -517,7 +517,10 @@ export function parseProgram(tokens) {
         while (peek() && peek().value !== '}') {
             if (peek().type === 'identifier' && peek().value === 'if') {
                 stmts.push(parseIfStmt());
-            } else if (peek().type === 'identifier' && peek().value === 'return') {
+            } else if (peek().type === 'identifier' && peek().value === 'while') {
+                stmts.push(parseWhileStmt());
+            }
+            else if (peek().type === 'identifier' && peek().value === 'return') {
                 stmts.push(parseReturnStmt());
                 expect(';');
             } else if (peek().value === 'struct' && peek(1) && peek(2)?.value === '{') {
@@ -533,6 +536,29 @@ export function parseProgram(tokens) {
         return { kind: 'BlockStmt', body: stmts };
     }
 
+    function parseWhileStmt() {
+        expect('while');
+        expect('(');
+
+        const condition = parseExpr();
+
+        expect(')');
+
+        const body = peek()?.value === '{'
+            ? parseBlock()
+            : (() => {
+                const s = parseStatement();
+                expect(';');
+                return { kind: 'BlockStmt', body: [s] };
+            })();
+
+        return {
+            kind: 'WhileStmt',
+            condition,
+            body
+        };
+    }
+    
     function parseIfStmt() {
         expect('if');
         expect('(');
@@ -619,6 +645,8 @@ export function parseProgram(tokens) {
                 } else if (peek().type === 'identifier' && peek().value === 'return') {
                     bodyStmts.push(parseReturnStmt());
                     expect(';');
+                } else if (peek().type === 'identifier' && peek().value === 'while') {
+                    bodyStmts.push(parseWhileStmt());
                 } else if (peek().value === 'struct' && peek(1) && peek(2)?.value === '{') {
                     bodyStmts.push(parseStruct());
                 } else {
@@ -734,9 +762,9 @@ export class Emp3gMaker {
 
     getParamStackOffset(pInfo) {
         const savedRegsBytes = 4 * 4;
-        return pInfo.offset + this.currentFrameBytes + savedRegsBytes + this.stackDelta;
+        return pInfo.offset + savedRegsBytes + this.stackDelta;
     }
-
+    
     collectLocalVars(stmts, startOffset = 0) {
         const locals = Object.create(null);
         let offset = startOffset;
@@ -759,6 +787,10 @@ export class Emp3gMaker {
             }
             if (node.kind === 'BlockStmt') {
                 for (const sub of node.body) walk(sub);
+                return;
+            }
+            if (node.kind === 'WhileStmt') {
+                walk(node.body);
                 return;
             }
             if (node.kind === 'IfStmt') {
@@ -845,20 +877,20 @@ export class Emp3gMaker {
             condExpr.kind === 'BinaryExpr' &&
             ['==', '!=', '<', '<=', '>', '>='].includes(condExpr.op)
         ) {
-            const leftInstrs = this.emitExpr(condExpr.left, regNum, true, depth + 1);
-            const rightInstrs = this.emitExpr(condExpr.right, rhsRegNum, true, depth + 1);
-            const subInstr = new InstructionLabel('sub', [cmpReg, rhsReg, cmpReg]);
+            const expra = this.emitExpr(condExpr, regNum, true, depth + 1);
 
-            let flagCode = 1;
-            if (condExpr.op === '<') flagCode = 3;
-            if (condExpr.op === '>') flagCode = 2;
-            if (condExpr.op === '<=') flagCode = 2;
-            if (condExpr.op === '>=') flagCode = 3;
+            function xa(tr) {
+                return (!Array.isArray(tr) && tr.kind === 'operationBin') ? [
+                    ...tr.leftInstrs, 
+                    ...tr.rightInstrs,
+                    ...tr.extraInstrs,
+                    //new InstructionLabel('sub', [tr.reg, tr.rightReg, tr.reg]),
+                ] : tr;
+            }
+            let flagCode = expra.flags;
 
             return [
-                ...leftInstrs,
-                ...rightInstrs,
-                subInstr,
+                ...xa(expra),
                 new InstructionLabel('ldi', [addrReg, falseLabel]),
                 new InstructionLabel('jf', [addrReg, cmpReg, flagCode]),
             ];
@@ -881,6 +913,7 @@ export class Emp3gMaker {
             if (Object.prototype.hasOwnProperty.call(this.paramOffsets, expr.name)) {
                 const pInfo = this.paramOffsets[expr.name];
                 const adjustedOffset = this.getParamStackOffset(pInfo);
+                //console.log(pInfo, expr, atExpr)
                 if (atExpr) {
                     return [new InstructionLabel(`load_param_${pInfo.suffix}`, [reg, adjustedOffset, this.currentFrameBytes])];
                 }
@@ -991,7 +1024,13 @@ export class Emp3gMaker {
             let flags = {
                 '==': 1,
                 '<': 2,
-                '>': 3
+                '>': 3,
+                '!=': null,
+                '>=': null,
+                '<=': null,
+                'sim>=': [3, 1],
+                'sim<=': [2, 1],
+                'sim!=': [2, 3]
             }
 
             if (expr.op in oprTrans) {
@@ -1008,6 +1047,7 @@ export class Emp3gMaker {
                     return (!Array.isArray(tr) && tr.kind === 'operationBin') ? [
                         ...tr.leftInstrs, 
                         ...tr.rightInstrs,
+                        ...tr.extraInstrs,
                         new InstructionLabel('sub', [tr.reg, tr.rightReg, tr.reg]),
                     ] : tr;
                 }
@@ -1028,6 +1068,15 @@ export class Emp3gMaker {
 
                 const leftInstrs = this.emitExpr(expr.left, regNum, true, depth + 1);
                 const rightInstrs = this.emitExpr(expr.right, rightRegNum, true, depth + 1);
+                const extraInstrs = [];
+
+                extraInstrs.push(new InstructionLabel('sub', [reg, rightReg, reg]));
+                if (flags[expr.op] == undefined) {
+                    let fa = flags['sim' + expr.op];
+                    if (Array.isArray(fa)) {
+                        extraInstrs.push(new InstructionLabel('lor', [reg, reg, reg, ...fa]))
+                    }
+                }
 
                 return {
                     kind: 'operationBin',
@@ -1035,7 +1084,8 @@ export class Emp3gMaker {
                     rightReg,
                     leftInstrs,
                     rightInstrs,
-                    flags: flags[expr.op]
+                    extraInstrs,
+                    flags: flags[expr.op] ?? 3
                 }
             }
 
@@ -1185,6 +1235,28 @@ export class Emp3gMaker {
         };
     }
     emitNode(node) {
+        if (node.kind === 'WhileStmt') {
+            const startLabel = this.nextLabel('while');
+            const endLabel = this.nextLabel('endwhile');
+
+            return [
+                new InstructionLabel('label', [startLabel]),
+
+                ...this.emitBranchIfFalse(
+                    node.condition,
+                    endLabel,
+                    2,
+                    0
+                ),
+
+                ...this.emitNode(node.body),
+
+                new InstructionLabel('ldi', ['e4', startLabel]),
+                new InstructionLabel('jf', ['e4', 'e2', 0]),
+
+                new InstructionLabel('label', [endLabel])
+            ];
+        }
         if (node.kind === 'FuncDecl') {
             this.functions[node.name] = {
                 returnType: node.returnType,

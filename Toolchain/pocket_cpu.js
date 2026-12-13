@@ -478,7 +478,7 @@ export class cpuGen2 {
 }
 
 export class cpuGen3 {
-    constructor(model_type=3030) {
+    constructor(model_type=3805) {
         this.model = model_type;
         this.clr();
     }
@@ -654,30 +654,33 @@ export class cpuGen3 {
                         break;
                     // GIP Get Instruction Pointer
                     case 0b001: if (this.model >= 3030) {
-                        this.poke(this.rd, (((this.ra >> 2) & 1) ? this.peek(this.rd) : 0) + this.getip() - this.i8);
-                    }
+                            this.poke(this.rd, (((this.ra >> 2) & 1) ? this.peek(this.rd) : 0) + this.getip() - this.i8);
+                        }
+                        break;
                     // Cmp = Boolean cmp make conditional
                     case 0b010: if (this.model >= 3805) {
-                        var flags1 = this.calcFlagsFromInt(this.peek(this.ra));
-                        var flags2 = this.calcFlagsFromInt(this.peek(this.rb));
-                        var fullo = (this.lowm << 1) | ((this.i8 & 0b01000000) >> 6);
-                        var result = 0;
-                        var flgs = [
-                            (this.i8 & 0b111000) >> 3,
-                            this.i8 & 0b111,
-                        ]
+                            var flags1 = this.calcFlagsFromInt(this.peek(this.ra));
+                            var flags2 = this.calcFlagsFromInt(this.peek(this.rb));
+                            var fullo = (this.lowm << 1) | ((this.i8 & 0b01000000) >> 6);
+                            var result = 0;
+                            var flgs = [
+                                (this.i8 & 0b111000) >> 3,
+                                this.i8 & 0b111,
+                            ]
 
-                        // Land
-                        if (fullo === 0b00) {
-                            result = flags1[flgs[0]] & flags2[flgs[1]];
-                        }
-                        // Lor
-                        else if (fullo == 0b01) {
-                            result = flags1[flgs[0]] | flags2[flgs[1]];
-                        }
+                            // Land
+                            if (fullo === 0b00) {
+                                result = flags1[flgs[0]] & flags2[flgs[1]];
+                            }
+                            // Lor
+                            else if (fullo == 0b01) {
+                                result = flags1[flgs[0]] | flags2[flgs[1]];
+                            }
 
-                        this.poke(this.rd, result);
-                    }
+                            console.log(result)
+                            this.poke(this.rd, result);
+                        }
+                        break;
                     default:
                         break;
                 }

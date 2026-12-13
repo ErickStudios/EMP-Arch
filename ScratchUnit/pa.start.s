@@ -8,6 +8,9 @@ _start:
     adr %lnk $.hang
     jf %lnk %z $0
 
+mesg:
+    byte 'Hi scratch from C!',0
+
     rsv (4*100)
 _stack:
     rsv (4*8)

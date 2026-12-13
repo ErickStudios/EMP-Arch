@@ -809,15 +809,14 @@ export function LineDisasm(bytes, context=null) {
                         return `jf ${asm_info.rd} ${asm_info.ra} $${info.flix.toString()}`
                     case 0b001:
                         return `gip ${asm_info.rd} $${(info.ra >> 2) & 1} ${asm_info.i8}`;
-                    case 0b010: if (this.model >= 3805) {
+                    case 0b010:
                         var fullo = (info.lowm << 1) | ((info.i8 & 0b01000000) >> 6);
                         var opr = ['land', 'lor', 'l?', 'l?'][fullo];
                         var flgs = [
                             (info.i8 & 0b111000) >> 3,
-                            inf.i8 & 0b111,
+                            info.i8 & 0b111,
                         ]
                         return `${opr} ${asm_info.rd} ${asm_info.ra} ${asm_info.rb} $${flgs[0]} $${flgs[1]}`
-                    }
                     default:
                         break;
                 }

@@ -12,134 +12,62 @@ lwp %y %sp+%z $1 $4
 lwp %x %sp+%z $1 $4
 lwp %lnk %sp+%z $1 $4
 jf %lnk %z $0
+uart_print:
+swn %lnk %sp+%z $0 $4
+swn %x %sp+%z $0 $4
+swn %y %sp+%z $0 $4
+swn %w %sp+%z $0 $4
+subi %sp %sp $5
+mxl %n $25
+lw %x %sp+%n
+mxl %n $0
+sw %x %sp+%n
+__while_0:
+mxl %n $0
+add %x %sp %n
+lw %x %x+%z
+lb %x %x+%z
+adr %w $__endwhile_1
+jf %w %x $1
+mxl %n $0
+add %x %sp %n
+lw %x %x+%z
+lb %x %x+%z
+mxl %n $4
+sb %x %sp+%n
+swn %lnk %sp+%z $0 $4
+mxl %n $8
+add %x %sp %n
+lw %x %x+%z
+lw %x %x+%z
+swn %x %sp+%z $0 $4
+adr %lnk $uart_putc
+jf %lnk %z $0
+addi %sp %sp $4
+lwp %lnk %sp+%z $1 $4
+mxl %n $0
+lw %x %sp+%n
+addi %x %x $1
+mxl %n $0
+sw %x %sp+%n
+adr %w $__while_0
+jf %w %x $0
+__endwhile_1:
+addi %sp %sp $5
+lwp %w %sp+%z $1 $4
+lwp %y %sp+%z $1 $4
+lwp %x %sp+%z $1 $4
+lwp %lnk %sp+%z $1 $4
+jf %lnk %z $0
 c_main:
 swn %lnk %sp+%z $0 $4
 swn %x %sp+%z $0 $4
 swn %y %sp+%z $0 $4
 swn %w %sp+%z $0 $4
 swn %lnk %sp+%z $0 $4
-mxl %x $72
+adr %x $mesg
 swn %x %sp+%z $0 $4
-adr %lnk $uart_putc
-jf %lnk %z $0
-addi %sp %sp $4
-lwp %lnk %sp+%z $1 $4
-swn %lnk %sp+%z $0 $4
-mxl %x $105
-swn %x %sp+%z $0 $4
-adr %lnk $uart_putc
-jf %lnk %z $0
-addi %sp %sp $4
-lwp %lnk %sp+%z $1 $4
-swn %lnk %sp+%z $0 $4
-mxl %x $32
-swn %x %sp+%z $0 $4
-adr %lnk $uart_putc
-jf %lnk %z $0
-addi %sp %sp $4
-lwp %lnk %sp+%z $1 $4
-swn %lnk %sp+%z $0 $4
-mxl %x $115
-swn %x %sp+%z $0 $4
-adr %lnk $uart_putc
-jf %lnk %z $0
-addi %sp %sp $4
-lwp %lnk %sp+%z $1 $4
-swn %lnk %sp+%z $0 $4
-mxl %x $99
-swn %x %sp+%z $0 $4
-adr %lnk $uart_putc
-jf %lnk %z $0
-addi %sp %sp $4
-lwp %lnk %sp+%z $1 $4
-swn %lnk %sp+%z $0 $4
-mxl %x $114
-swn %x %sp+%z $0 $4
-adr %lnk $uart_putc
-jf %lnk %z $0
-addi %sp %sp $4
-lwp %lnk %sp+%z $1 $4
-swn %lnk %sp+%z $0 $4
-mxl %x $97
-swn %x %sp+%z $0 $4
-adr %lnk $uart_putc
-jf %lnk %z $0
-addi %sp %sp $4
-lwp %lnk %sp+%z $1 $4
-swn %lnk %sp+%z $0 $4
-mxl %x $116
-swn %x %sp+%z $0 $4
-adr %lnk $uart_putc
-jf %lnk %z $0
-addi %sp %sp $4
-lwp %lnk %sp+%z $1 $4
-swn %lnk %sp+%z $0 $4
-mxl %x $99
-swn %x %sp+%z $0 $4
-adr %lnk $uart_putc
-jf %lnk %z $0
-addi %sp %sp $4
-lwp %lnk %sp+%z $1 $4
-swn %lnk %sp+%z $0 $4
-mxl %x $104
-swn %x %sp+%z $0 $4
-adr %lnk $uart_putc
-jf %lnk %z $0
-addi %sp %sp $4
-lwp %lnk %sp+%z $1 $4
-swn %lnk %sp+%z $0 $4
-mxl %x $32
-swn %x %sp+%z $0 $4
-adr %lnk $uart_putc
-jf %lnk %z $0
-addi %sp %sp $4
-lwp %lnk %sp+%z $1 $4
-swn %lnk %sp+%z $0 $4
-mxl %x $102
-swn %x %sp+%z $0 $4
-adr %lnk $uart_putc
-jf %lnk %z $0
-addi %sp %sp $4
-lwp %lnk %sp+%z $1 $4
-swn %lnk %sp+%z $0 $4
-mxl %x $114
-swn %x %sp+%z $0 $4
-adr %lnk $uart_putc
-jf %lnk %z $0
-addi %sp %sp $4
-lwp %lnk %sp+%z $1 $4
-swn %lnk %sp+%z $0 $4
-mxl %x $111
-swn %x %sp+%z $0 $4
-adr %lnk $uart_putc
-jf %lnk %z $0
-addi %sp %sp $4
-lwp %lnk %sp+%z $1 $4
-swn %lnk %sp+%z $0 $4
-mxl %x $109
-swn %x %sp+%z $0 $4
-adr %lnk $uart_putc
-jf %lnk %z $0
-addi %sp %sp $4
-lwp %lnk %sp+%z $1 $4
-swn %lnk %sp+%z $0 $4
-mxl %x $32
-swn %x %sp+%z $0 $4
-adr %lnk $uart_putc
-jf %lnk %z $0
-addi %sp %sp $4
-lwp %lnk %sp+%z $1 $4
-swn %lnk %sp+%z $0 $4
-mxl %x $67
-swn %x %sp+%z $0 $4
-adr %lnk $uart_putc
-jf %lnk %z $0
-addi %sp %sp $4
-lwp %lnk %sp+%z $1 $4
-swn %lnk %sp+%z $0 $4
-mxl %x $33
-swn %x %sp+%z $0 $4
-adr %lnk $uart_putc
+adr %lnk $uart_print
 jf %lnk %z $0
 addi %sp %sp $4
 lwp %lnk %sp+%z $1 $4

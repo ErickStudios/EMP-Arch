@@ -4,6 +4,7 @@ import * as rl from 'readline/promises'
 
 let cpu = new cpuEmus.cpuGen3();
 let roma = g3asm.parseAsm(`
+    
 fact:
 swn %lnk %sp+%z $0 $4
 swn %x %sp+%z $0 $4
@@ -13,8 +14,9 @@ mxl %n $20
 lw %x %sp+%n
 mxl %y $1
 sub %x %y %x
+lor %x %x %x $2 $1
 adr %w $__endif_1
-jf %w %x $2
+jf %w %x $3
 mxl %a $1
 lwp %w %sp+%z $1 $4
 lwp %y %sp+%z $1 $4
@@ -47,7 +49,7 @@ reset:
     adr     %sp $stack          # load our stack
 
     swn     %lnk %sp+%z $0 $4   # save lnk
-    mxl     %a $5               # set param
+    mxl     %a $6               # set param
     swn     %a %sp+%z $0 $4     # push param
     adr     %lnk $fact          # load relative procedure address
     jf      %lnk %z $0          # jump to routine
@@ -171,6 +173,6 @@ function Letar() {
     pc += 3;
 }
 
-for (let index = 0; index < 100000; index++) {
+for (let index = 0; index < 1000; index++) {
     Letar();    
 }
