@@ -982,14 +982,14 @@ export class Emp3gMaker {
             const fnName = expr.callee.name;
             const fnMeta = this.functions[fnName];
             const instrs = []
+            this.stackDelta += 8;
+            instrs.push(new InstructionLabel('subi', ['stk', 'stk', 4]));
+
             if (atExpr && reg !== 'e1') {
                 this.stackDelta += 4;
                 instrs.push(new InstructionLabel('push', ['e1']));
             }
-            
-            this.stackDelta += 8;
-            instrs.push(new InstructionLabel('subi', ['stk', 'stk', 4]));
-
+        
             instrs.push(new InstructionLabel('save_lnk', []))
             let totalParamsBytes = 0;
             for (let idx = 0; idx < expr.args.length; idx++) {
@@ -1447,33 +1447,33 @@ export function instructionParseToAsm(instr) {
         switch (instr.ty) {
             case 'land':
             case 'lor':
-                return `${instr.ty} %${mapedt[instr.datas[0]]} %${mapedt[instr.datas[1]]} %${mapedt[instr.datas[2]]} $${instr.datas[3]} $${instr.datas[4]}`
+                return `   ${instr.ty} %${mapedt[instr.datas[0]]} %${mapedt[instr.datas[1]]} %${mapedt[instr.datas[2]]} $${instr.datas[3]} $${instr.datas[4]}`
             case 'ldi':
-                return `adr %${mapedt[instr.datas[0]]} $${instr.datas[1]}`
+                return `   adr %${mapedt[instr.datas[0]]} $${instr.datas[1]}`
                 break;
             case 'func_label':
                 return `${instr.datas[0]}:`;
             case 'label':
                 return `${instr.datas[0]}:`;
             case 'jf':
-                return `jf %${mapedt[instr.datas[0]]} %${mapedt[instr.datas[1]]} $${instr.datas[2]}`
+                return `   jf %${mapedt[instr.datas[0]]} %${mapedt[instr.datas[1]]} $${instr.datas[2]}`
             case 'push':
-                return `swn %${mapedt[instr.datas[0]]} %sp+%z $0 $4`;
+                return `   swn %${mapedt[instr.datas[0]]} %sp+%z $0 $4`;
             case 'pop':
-                return `lwp %${mapedt[instr.datas[0]]} %sp+%z $1 $4`;
+                return `   lwp %${mapedt[instr.datas[0]]} %sp+%z $1 $4`;
             case 'save_lnk':
                 return [
-                    `swn %lnk %sp+%z $0 $4`
+                    `   swn %lnk %sp+%z $0 $4`
                 ].join('\n');
             case 'startfunc': {
                 const lines = [
-                    `swn %x %sp+%z $0 $4`,
-                    `swn %y %sp+%z $0 $4`,
-                    `swn %w %sp+%z $0 $4`,
+                    `   swn %x %sp+%z $0 $4`,
+                    `   swn %y %sp+%z $0 $4`,
+                    `   swn %w %sp+%z $0 $4`,
                 ];
                 const frameBytes = Number(instr.datas[0] || 0);
                 if (frameBytes > 0) {
-                    lines.push(`subi %sp %sp $${frameBytes}`);
+                    lines.push(`   subi %sp %sp $${frameBytes}`);
                 }
                 return lines.join('\n');
             }
@@ -1482,103 +1482,103 @@ export function instructionParseToAsm(instr) {
                 const lines = [];
                 const frameBytes = Number(instr.datas[0] || 0);
                 if (frameBytes > 0) {
-                    lines.push(`addi %sp %sp $${frameBytes}`);
+                    lines.push(`   addi %sp %sp $${frameBytes}`);
                 }
                 lines.push(
-                    `lwp %w %sp+%z $1 $4`,
-                    `lwp %y %sp+%z $1 $4`,
-                    `lwp %x %sp+%z $1 $4`,
-                    `lwp %lnk %sp+%z $1 $4`,
-                    `jf %lnk %z $0`,
+                    `   lwp %w %sp+%z $1 $4`,
+                    `   lwp %y %sp+%z $1 $4`,
+                    `   lwp %x %sp+%z $1 $4`,
+                    `   lwp %lnk %sp+%z $1 $4`,
+                    `   jf %lnk %z $0`,
                 );
                 return lines.join('\n');
             }
 
             case 'local_addr':
                 return [
-                    `mxl %n $${instr.datas[1]}`,
-                    `add %${mapedt[instr.datas[0]]} %sp %n`,
+                    `   mxl %n $${instr.datas[1]}`,
+                    `   add %${mapedt[instr.datas[0]]} %sp %n`,
                 ].join('\n');
 
             case 'load_local_b':
                 return [
-                    `mxl %n $${instr.datas[1]}`,
-                    `lb %${mapedt[instr.datas[0]]} %sp+%n`,
+                    `   mxl %n $${instr.datas[1]}`,
+                    `   lb %${mapedt[instr.datas[0]]} %sp+%n`,
                 ].join('\n');
 
             case 'load_local_h':
                 return [
-                    `mxl %n $${instr.datas[1]}`,
-                    `lh %${mapedt[instr.datas[0]]} %sp+%n`,
+                    `   mxl %n $${instr.datas[1]}`,
+                    `   lh %${mapedt[instr.datas[0]]} %sp+%n`,
                 ].join('\n');
 
             case 'load_local_w':
                 return [
-                    `mxl %n $${instr.datas[1]}`,
-                    `lw %${mapedt[instr.datas[0]]} %sp+%n`,
+                    `   mxl %n $${instr.datas[1]}`,
+                    `   lw %${mapedt[instr.datas[0]]} %sp+%n`,
                 ].join('\n');
 
             case 'store_local_b':
                 return [
-                    `mxl %n $${instr.datas[1]}`,
-                    `sb %${mapedt[instr.datas[0]]} %sp+%n`,
+                    `   mxl %n $${instr.datas[1]}`,
+                    `   sb %${mapedt[instr.datas[0]]} %sp+%n`,
                 ].join('\n');
 
             case 'store_local_h':
                 return [
-                    `mxl %n $${instr.datas[1]}`,
-                    `sh %${mapedt[instr.datas[0]]} %sp+%n`,
+                    `   mxl %n $${instr.datas[1]}`,
+                    `   sh %${mapedt[instr.datas[0]]} %sp+%n`,
                 ].join('\n');
 
             case 'store_local_w':
                 return [
-                    `mxl %n $${instr.datas[1]}`,
-                    `sw %${mapedt[instr.datas[0]]} %sp+%n`,
+                    `   mxl %n $${instr.datas[1]}`,
+                    `   sw %${mapedt[instr.datas[0]]} %sp+%n`,
                 ].join('\n');
 
             case 'push_arg':
-                return `swn %${mapedt[instr.datas[0]]} %sp+%z $0 $${instr.datas[1]}`;
+                return `   swn %${mapedt[instr.datas[0]]} %sp+%z $0 $${instr.datas[1]}`;
 
             case 'call_fn':
                 return [
-                    `adr %lnk $${instr.datas[0]}`,
-                    `jf %lnk %z $0`,
-                    `addi %sp %sp $${instr.datas[1]}`,
-                    `lwp %lnk %sp+%z $1 $4`,
+                    `   adr %lnk $${instr.datas[0]}`,
+                    `   jf %lnk %z $0`,
+                    `   addi %sp %sp $${instr.datas[1]}`,
+                    `   lwp %lnk %sp+%z $1 $4`,
                 ].join('\n');
 
             case 'mov':
-                return `add %${mapedt[instr.datas[0]]} %${mapedt[instr.datas[1]]} %z`
+                return `   add %${mapedt[instr.datas[0]]} %${mapedt[instr.datas[1]]} %z`
 
             case 'load_param_b': {
                 const adjOffset = Number(instr.datas[1]) + Number(instr.datas[2] || 0);
                 return [
-                    `mxl %n $${adjOffset}`,
-                    `lb %${mapedt[instr.datas[0]]} %sp+%n`,
+                    `   mxl %n $${adjOffset}`,
+                    `   lb %${mapedt[instr.datas[0]]} %sp+%n`,
                 ].join('\n');
             }
 
             case 'load_param_h': {
                 const adjOffset = Number(instr.datas[1]) + Number(instr.datas[2] || 0);
                 return [
-                    `mxl %n $${adjOffset}`,
-                    `lh %${mapedt[instr.datas[0]]} %sp+%n`,
+                    `   mxl %n $${adjOffset}`,
+                    `   lh %${mapedt[instr.datas[0]]} %sp+%n`,
                 ].join('\n');
             }
 
             case 'load_param_w': {
                 const adjOffset = Number(instr.datas[1]) + Number(instr.datas[2] || 0);
                 return [
-                    `mxl %n $${adjOffset}`,
-                    `lw %${mapedt[instr.datas[0]]} %sp+%n`,
+                    `   mxl %n $${adjOffset}`,
+                    `   lw %${mapedt[instr.datas[0]]} %sp+%n`,
                 ].join('\n');
             }
 
             case 'param_addr': {
                 const adjOffset = Number(instr.datas[1]) + Number(instr.datas[2] || 0);
                 return [
-                    `mxl %n $${adjOffset}`,
-                    `add %${mapedt[instr.datas[0]]} %sp %n`,
+                    `   mxl %n $${adjOffset}`,
+                    `   add %${mapedt[instr.datas[0]]} %sp %n`,
                 ].join('\n');
             }
 
@@ -1586,9 +1586,9 @@ export function instructionParseToAsm(instr) {
                 let el = Number(instr.datas[1]);
                 let at = el & 0xFFFFFFFF;
                 if (at <= 0xFFFF) 
-                    return `mxl %${mapedt[instr.datas[0]]} $${at}`
+                    return `   mxl %${mapedt[instr.datas[0]]} $${at}`
                 else {
-                    return `li %${mapedt[instr.datas[0]]} $${at}`
+                    return `   li %${mapedt[instr.datas[0]]} $${at}`
 
                 }
             default:
@@ -1611,13 +1611,13 @@ export function instructionParseToAsm(instr) {
         }
 
         if (Object.values(BINARY_OP_MNEMONICS).includes(instr.ty)) {
-            return `${instr.ty} %${mapedt[instr.datas[0]]} %${mapedt[instr.datas[1]]} %${mapedt[instr.datas[2]]}`
+            return `   ${instr.ty} %${mapedt[instr.datas[0]]} %${mapedt[instr.datas[1]]} %${mapedt[instr.datas[2]]}`
         }
         if (instr.ty in localsloads) {
-            return `${localsloads[instr.ty]} %${mapedt[instr.datas[0]]} %${mapedt[instr.datas[0]]}+%z`
+            return `   ${localsloads[instr.ty]} %${mapedt[instr.datas[0]]} %${mapedt[instr.datas[0]]}+%z`
         }
         if (instr.ty in stores) {
-            return `${stores[instr.ty]} %${mapedt[instr.datas[1]]} %${mapedt[instr.datas[0]]}+%z`
+            return `   ${stores[instr.ty]} %${mapedt[instr.datas[1]]} %${mapedt[instr.datas[0]]}+%z`
         }
 
         const immediateOps = new Set([
@@ -1631,7 +1631,7 @@ export function instructionParseToAsm(instr) {
         ]);
 
         if (immediateOps.has(instr.ty)) {
-            return `${instr.ty} %${mapedt[instr.datas[0]]} %${mapedt[instr.datas[1]]} $${instr.datas[2]}`;
+            return `   ${instr.ty} %${mapedt[instr.datas[0]]} %${mapedt[instr.datas[1]]} $${instr.datas[2]}`;
         }
     }
     return ``;

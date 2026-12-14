@@ -4,46 +4,48 @@ import * as rl from 'readline/promises'
 
 let cpu = new cpuEmus.cpuGen3();
 let roma = g3asm.parseAsm(`
-    
 fact:
-swn %lnk %sp+%z $0 $4
-swn %x %sp+%z $0 $4
-swn %y %sp+%z $0 $4
-swn %w %sp+%z $0 $4
-mxl %n $20
-lw %x %sp+%n
-mxl %y $1
-sub %x %y %x
-lor %x %x %x $2 $1
-adr %w $__endif_1
-jf %w %x $3
-mxl %a $1
-lwp %w %sp+%z $1 $4
-lwp %y %sp+%z $1 $4
-lwp %x %sp+%z $1 $4
-lwp %lnk %sp+%z $1 $4
-jf %lnk %z $0
+   swn %lnk %sp+%z $0 $4
+   swn %x %sp+%z $0 $4
+   swn %y %sp+%z $0 $4
+   swn %w %sp+%z $0 $4
+   mxl %n $20
+   lw %x %sp+%n
+   mxl %y $1
+   sub %x %y %x
+   lor %x %x %x $2 $1
+   adr %w $__endif_1
+   jf %w %x $3
+   mxl %a $1
+   lwp %w %sp+%z $1 $4
+   lwp %y %sp+%z $1 $4
+   lwp %x %sp+%z $1 $4
+   lwp %lnk %sp+%z $1 $4
+   jf %lnk %z $0
+
 __endif_1:
-mxl %n $20
-lw %a %sp+%n
-swn %a %sp+%z $0 $4
-swn %lnk %sp+%z $0 $4
-mxl %n $28
-lw %x %sp+%n
-subi %x %x $1
-swn %x %sp+%z $0 $4
-adr %lnk $fact
-jf %lnk %z $0
-addi %sp %sp $4
-lwp %lnk %sp+%z $1 $4
-add %x %a %z
-lwp %a %sp+%z $1 $4
-mul %a %a %x
-lwp %w %sp+%z $1 $4
-lwp %y %sp+%z $1 $4
-lwp %x %sp+%z $1 $4
-lwp %lnk %sp+%z $1 $4
-jf %lnk %z $0
+   mxl %n $20
+   lw %a %sp+%n
+   subi %sp %sp $4
+   swn %a %sp+%z $0 $4
+   swn %lnk %sp+%z $0 $4
+   mxl %n $32
+   lw %x %sp+%n
+   subi %x %x $1
+   swn %x %sp+%z $0 $4
+   adr %lnk $fact
+   jf %lnk %z $0
+   addi %sp %sp $4
+   lwp %lnk %sp+%z $1 $4
+   add %x %a %z
+   lwp %a %sp+%z $1 $4
+   addi %sp %sp $4
+   mul %a %a %x
+   lwp %w %sp+%z $1 $4
+   lwp %y %sp+%z $1 $4
+   lwp %x %sp+%z $1 $4
+   lwp %lnk %sp+%z $1 $4
+   jf %lnk %z $0
 
 reset:
     adr     %sp $stack          # load our stack

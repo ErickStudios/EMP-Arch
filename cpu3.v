@@ -46,7 +46,7 @@ module cpu#(
     output reg         rex, // read enable
     output reg         gip, // get instruction pointer
     output reg  [31:0] adr, // address
-    output reg  [31:0] ad2, // ret address
+    input  reg  [31:0] ad2, // ret address
     output reg  [31:0] wvx, // writed value
     input       [31:0] rvx, // read value
     output reg  [1:0]  mft  // mem fetch type, b = 0b00, h = 0b01, w = 0b10

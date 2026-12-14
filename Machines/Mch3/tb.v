@@ -5,6 +5,7 @@ module tb();
     reg [31:0]  pc = 32'hffff0;
     wire        wex;
     wire        rex;
+    wire        gip;
     wire [31:0] wvx;
     reg  [31:0] rvx;
     wire        jf;
@@ -13,6 +14,7 @@ module tb();
     reg         clk = 0;
     wire [1:0]  mft;
     reg         nis = 0;
+    reg  [31:0] ad2;
 
     always #1   clk = ~clk;
 
@@ -22,7 +24,9 @@ module tb();
         .exi(exi),
         .wex(wex),
         .rex(rex),
+        .gip(gip),
         .adr(adr),
+        .ad2(ad2),
         .wvx(wvx),
         .rvx(rvx),
         .jf(jf),
@@ -54,7 +58,11 @@ module tb();
     // Clock Instruction Fetcher
     always @(negedge clk) begin
         if (!clr) begin
+            if (gip) begin
+                ad2 = pc;
+            end
             if (jf) begin
+                ad2 = pc + 3;
                 pc = adr - 3;
                 nis = 1;
             end

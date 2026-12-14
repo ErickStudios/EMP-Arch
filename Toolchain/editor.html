@@ -20,7 +20,22 @@
     <script>
         require.config({ paths: { 'vs': 'https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.45.0/min/vs' }});
         require(['vs/editor/editor.main'], function() {
-            
+            monaco.editor.defineTheme('vs-modern', {
+                base: 'vs-dark',
+                inherit: true,
+                rules: [
+                    { token: 'function', foreground: 'DCDCAA' },
+                    { token: 'variable', foreground: '9CDCFE' },
+                    { token: 'keyword.flow', foreground: 'C586C0' },
+                    { token: 'string', foreground: 'CE9178' },
+                    { token: 'string.escape', foreground: 'D7BA7D' }
+                ],
+                colors: {
+                    "editor.foreground": "#ffffff",
+                    "editor.background": "#1e1e1e"
+                }
+            });
+
             // 1. Registrar el ID del nuevo lenguaje
             monaco.languages.register({ id: 'mi-lenguaje' });
 
@@ -35,17 +50,19 @@
                 tokenizer: {
                     root: [
                         // Primero los números/direcciones con sufijo o prefijo de símbolo para que no los tome como texto
-                        [/\b[a-fA-F0-9_]+h\b/i, 'number'],
                         [/\b0x[a-fA-F0-9.]+\b/, 'number'],
+                        [/\$0x[a-fA-F0-9.]+\b/, 'number'],
+                        [/\$\d+\b/, 'number'],
+
+                        [/\%(a|x|y|w|n|z|sp|lnk)\b/i, 'keyword'],
+                        [/\b\w+\b\:/i, 'function'],
                         [/\b\d+\b/, 'number'],
 
-                        [/\b\w+\b\:/i, 'variable'],
-                        [/\$|\%/, 'type'],
-
-                        [/\b(rsv|local|reserve|li|adr|dw|dq|dd|db|byte|word|half)\b/i, 'keyword.flow'],
+                        [/\b(rsv|local|reserve|li|adr)\b/i, 'keyword.flow'],
+                        [/\b(byte|half|word)\b/, 'type'],
                         [/\.(set)\b/i, 'keyword.flow'],
 
-                        [/\b(add|addi|sub|subi|mul|muli|div|divi|and|andi|orb|orbi|xor|xori|lw|lwn|lwp|sw|swn|swp|lh|lhn|lhp|sh|shn|shp|lb|lbn|lbp|sb|sbn|sbp|ml|mh|mxl|jf|lor|land)\b/i, 'keyword'],
+                        [/\b(add|addi|sub|subi|mul|muli|div|divi|and|andi|orb|orbi|xor|xori|lw|lwn|lwp|sw|swn|swp|lh|lhn|lhp|sh|shn|shp|lb|lbn|lbp|sb|sbn|sbp|ml|mh|mxl|jf|lor|land)\b/i, 'keyword.flow'],
                         [/\w+h?/i, 'variable'],
 
                         // Comentarios
@@ -54,6 +71,7 @@
                         // Cadenas de texto
                         [/"([^"\\]|\\.)*$/, 'string.invalid'],
                         [/"/, { token: 'string.quote', bracket: '@open', next: '@string' }],
+                        [/'/, { token: 'string.quote', bracket: '@open', next: '@string2' }],
 
                         [/\b[A-Z_][A-Z_0-9]*\b/, 'delimiter'],
                         [/\b\w+\b/, 'variable']
@@ -63,6 +81,11 @@
                         [/[^"\\]+/, 'string'],
                         [/\\./, 'string.escape'],
                         [/"/, { token: 'string.quote', bracket: '@close', next: '@pop' }]
+                    ],
+                    string2: [
+                        [/[^'\\]+/, 'string'],
+                        [/\\./, 'string.escape'],
+                        [/'/, { token: 'string.quote', bracket: '@close', next: '@pop' }]
                     ]
                 }
             });
@@ -70,7 +93,7 @@
             // 4. Crear la instancia del editor usando tu nuevo lenguaje
             var editor = monaco.editor.create(document.getElementById('editor-container'), {
                 language: 'mi-lenguaje',
-                theme: 'vs-dark'
+                theme: 'vs-modern'
             });
 
             console.log(monaco)
